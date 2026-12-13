@@ -1,0 +1,10 @@
+{
+  // Map glyphs. ' ', '#', '.' and '>' are required: generated floors use them.
+  " ": { "name": "void", "color": "#000000", "walk": false },
+  "#": { "name": "wall", "color": "#8a7f70", "walk": false },
+  ".": { "name": "floor", "color": "#4a4a4a" },
+  "+": { "name": "door", "color": "#b5823c" },
+  "\"": { "name": "moss", "color": "#4f8a3c" },
+  "~": { "name": "water", "color": "#3c6fd0", "walk": false },
+  ">": { "name": "stairs", "color": "#f0d060", "stairs": true }
+}

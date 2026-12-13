@@ -1,0 +1,128 @@
+// Anyone who fights. Stats are free-form names from the game data; combat reads hp, mp, atk, def, mag and spd.
+class Fighter
+{
+    public string Name = "";
+    public int Hp, Mp;
+    public Dictionary<string, int> Stats = [];
+    public List<string> Skills = [];
+    public bool Defending;
+    public Rgb Color = Rgb.White;
+    public bool Alive => Hp > 0;
+    public int Stat(string s) => Stats.GetValueOrDefault(s);
+}
+
+class Enemy : Fighter
+{
+    public readonly EnemyDef Def;
+    public readonly string[] Art;
+
+    public Enemy(EnemyDef d, string name)
+    {
+        (Def, Name, Stats, Skills, Color) = (d, name, new(d.Stats), d.Skills ?? [], Rgb.Hex(d.Color));
+        (Hp, Mp) = (Stat("hp"), Stat("mp"));
+        Art = d.Art == null ? [] : File.ReadAllLines(Path.Combine(Db.Dir, d.Art));
+    }
+}
+
+// Ranks learned in skill trees, and the points to spend on them. Each hero has one; so does the party.
+class Progress
+{
+    public int Points;
+    readonly Dictionary<(string Tree, string Node), int> _ranks = [];
+
+    public int Rank(string tree, string node) => _ranks.GetValueOrDefault((tree, node));
+
+    // Why a node can't be learned right now, or null if it can.
+    public string? WhyNot(string tree, string node)
+    {
+        var n = Db.Trees[tree].Nodes[node];
+        if (Rank(tree, node) >= n.MaxRank) return "Fully learned.";
+        var missing = (n.Requires ?? []).FirstOrDefault(r => Rank(tree, r) == 0);
+        if (missing != null) return $"Requires {Db.Trees[tree].Nodes[missing].Name}.";
+        return Points < n.Cost ? $"Needs {n.Cost} point(s)." : null;
+    }
+
+    public bool Learn(string tree, string node)
+    {
+        if (WhyNot(tree, node) != null) return false;
+        Points -= Db.Trees[tree].Nodes[node].Cost;
+        _ranks[(tree, node)] = Rank(tree, node) + 1;
+        return true;
+    }
+
+    // Add learned bonuses (stats per rank, skills from rank 1) to a fighter's totals.
+    public void Apply(IEnumerable<string> trees, Dictionary<string, int> stats, List<string> skills)
+    {
+        foreach (var t in trees)
+            foreach (var (id, n) in Db.Trees[t].Nodes)
+            {
+                int r = Rank(t, id);
+                if (r == 0) continue;
+                foreach (var (s, v) in n.Stats ?? []) stats[s] = stats.GetValueOrDefault(s) + v * r;
+                foreach (var s in n.Skills ?? []) if (!skills.Contains(s)) skills.Add(s);
+            }
+    }
+}
+
+class Hero : Fighter
+{
+    public readonly HeroDef Def;
+    public readonly ClassDef Class;
+    public readonly Progress Progress = new();
+    public int Level = 1, Xp;
+
+    public Hero(HeroDef d)
+    {
+        (Def, Class, Name) = (d, Db.Classes[d.Class], d.Name);
+        Refresh();
+        (Hp, Mp) = (Stat("hp"), Stat("mp"));
+    }
+
+    // A hero's own trees: those of their class, plus any given to them by name.
+    public List<string> Trees => [.. Class.Trees ?? [], .. Def.Trees ?? []];
+    public int XpToNext => Db.Game.XpBase * Level;
+
+    // Recompute stats and skills from class, level and every learned node; current HP/MP move with their maximums.
+    public void Refresh()
+    {
+        int oldHp = Stat("hp"), oldMp = Stat("mp");
+        Stats = new(Class.Base);
+        foreach (var (s, v) in Class.Growth ?? []) Stats[s] = Stats.GetValueOrDefault(s) + v * (Level - 1);
+        Skills = [.. Class.Skills ?? []];
+        Progress.Apply(Trees, Stats, Skills);
+        Party.Progress.Apply(Db.Game.PartyTrees ?? [], Stats, Skills);
+        if (!Alive) return;
+        Hp = Math.Clamp(Hp + Stat("hp") - oldHp, 1, Stat("hp"));
+        Mp = Math.Clamp(Mp + Stat("mp") - oldMp, 0, Stat("mp"));
+    }
+
+    public List<string> GainXp(int xp)
+    {
+        var news = new List<string>();
+        Xp += xp;
+        while (Xp >= XpToNext)
+        {
+            Xp -= XpToNext;
+            Level++;
+            Party.Award(r => r.PerLevel, [this]);
+            news.Add($"{Name} reached level {Level}!");
+        }
+        Refresh();
+        return news;
+    }
+}
+
+static class Party
+{
+    public static List<Hero> Heroes = [];
+    public static readonly Progress Progress = new();
+
+    public static void Refresh() => Heroes.ForEach(h => h.Refresh());
+
+    // Give skill points for one event (a level, a battle, a floor) as the game's point rules say.
+    public static void Award(Func<PointRule, int> source, IEnumerable<Hero> who)
+    {
+        foreach (var h in who) h.Progress.Points += source(Db.Game.HeroPoints ?? new());
+        Progress.Points += source(Db.Game.PartyPoints ?? new());
+    }
+}

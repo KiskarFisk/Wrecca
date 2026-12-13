@@ -1,0 +1,13 @@
+{
+  // power 10 = a plain hit with `stat`. kind: damage | heal. target: enemy | ally | allEnemies | allAllies | self
+  "attack":   { "name": "Attack", "power": 10, "stat": "atk" },
+  "bash":     { "name": "Shield Bash", "mp": 3, "power": 15, "stat": "atk" },
+  "cleave":   { "name": "Cleave", "mp": 6, "power": 9, "stat": "atk", "target": "allEnemies" },
+  "spark":    { "name": "Spark", "mp": 2, "power": 12, "stat": "mag" },
+  "flare":    { "name": "Flare", "mp": 5, "power": 20, "stat": "mag" },
+  "frost":    { "name": "Frost Wave", "mp": 7, "power": 11, "stat": "mag", "target": "allEnemies" },
+  "mend":     { "name": "Mend", "mp": 3, "power": 12, "stat": "mag", "kind": "heal", "target": "ally" },
+  "starfall": { "name": "Starfall", "mp": 12, "power": 18, "stat": "mag", "target": "allEnemies" },
+  "bite":     { "name": "Bite", "power": 13, "stat": "atk" },
+  "slam":     { "name": "Grave Slam", "mp": 4, "power": 10, "stat": "atk", "target": "allEnemies" }
+}

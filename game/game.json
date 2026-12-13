@@ -1,0 +1,19 @@
+{
+  // The demo game. Everything a game is lives in its folder: copy this folder to start a new one.
+  "title": "The Sunken Keep",
+  "party": [
+    { "name": "Aldric", "class": "warrior" },
+    { "name": "Mira", "class": "mage", "trees": ["starborn"] }   // a tree only Mira has
+  ],
+  "partyTrees": ["fellowship"],          // trees shared by the whole party
+  "heroPoints": { "perLevel": 1 },       // skill points each hero earns: perLevel, perBattle, perFloor
+  "partyPoints": { "perFloor": 1 },      // skill points for the shared party trees
+  "xpBase": 10,                          // XP for the next level = xpBase * current level
+  "playerColor": "#ffffff",
+  "floors": [
+    { "map": "maps/gate.txt" },
+    { "gen": { "w": 64, "h": 26, "rooms": 9, "encounters": ["slimes", "rats", "goblins"], "encounterCount": 5 } },
+    { "gen": { "w": 72, "h": 28, "rooms": 11, "encounters": ["goblins", "wolves", "bones"], "encounterCount": 7 } },
+    { "map": "maps/throne.txt" }
+  ]
+}

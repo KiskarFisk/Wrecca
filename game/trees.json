@@ -1,0 +1,23 @@
+{
+  // Nodes: cost (points per rank), maxRank, requires (node ids), stats (added per rank), skills (taught at rank 1).
+  "blade": { "name": "Blade", "nodes": {
+    "might":   { "name": "Might", "desc": "Raw strength behind every swing.", "maxRank": 3, "stats": { "atk": 2 } },
+    "cleave":  { "name": "Cleave", "desc": "Strike every foe at once.", "cost": 2, "requires": ["might"], "skills": ["cleave"] },
+    "tough":   { "name": "Toughness", "desc": "Harder to put down.", "maxRank": 3, "stats": { "hp": 8, "def": 1 } },
+    "bulwark": { "name": "Bulwark", "desc": "Plant your feet and hold the line.", "cost": 2, "requires": ["tough"], "stats": { "def": 4 } }
+  }},
+  "arcana": { "name": "Arcana", "nodes": {
+    "focus":   { "name": "Focus", "desc": "A clearer mind, a deeper well.", "maxRank": 3, "stats": { "mag": 2, "mp": 3 } },
+    "flare":   { "name": "Flare", "desc": "A burst of white fire.", "requires": ["focus"], "skills": ["flare"] },
+    "frost":   { "name": "Frost Wave", "desc": "Cold that rolls over every foe.", "cost": 2, "requires": ["flare"], "skills": ["frost"] },
+    "ward":    { "name": "Ward", "desc": "Magic that turns blades aside.", "maxRank": 2, "requires": ["focus"], "stats": { "def": 2, "hp": 4 } }
+  }},
+  "starborn": { "name": "Starborn", "nodes": {
+    "omen":     { "name": "Omen", "desc": "Mira sees the blow before it lands.", "maxRank": 2, "stats": { "spd": 2 } },
+    "starfall": { "name": "Starfall", "desc": "Call the sky down on every foe.", "cost": 3, "requires": ["omen"], "skills": ["starfall"] }
+  }},
+  "fellowship": { "name": "Fellowship", "nodes": {
+    "tales":  { "name": "Campfire Tales", "desc": "Stories that keep spirits up.", "maxRank": 2, "stats": { "hp": 5, "mp": 2 } },
+    "drills": { "name": "Drills", "desc": "Practice side by side.", "requires": ["tales"], "stats": { "def": 1, "spd": 1 } }
+  }}
+}
