@@ -1,4 +1,4 @@
-// Walking the dungeon: the top-down map, bumping into encounters, and taking the stairs down.
+// Walking the dungeon: the top-down map, encounters, story markers and events, and taking the stairs down.
 static class World
 {
     static Map _map = null!;
@@ -10,7 +10,18 @@ static class World
     public static void Play()
     {
         Party.Heroes = Db.Game.Party.Select(d => new Hero(d)).ToList();
-        Enter(0);
+        Party.Gold = Db.Game.Gold;
+        foreach (var (id, n) in Db.Game.Items ?? []) Party.AddItem(id, n);
+        try
+        {
+            Enter(0);
+            Explore();
+        }
+        catch (GameOver) { End("GAME OVER", Rgb.Red); }
+    }
+
+    static void Explore()
+    {
         while (true)
         {
             Draw();
@@ -24,6 +35,7 @@ static class World
                 _ => (0, 0),
             };
             if (key == ConsoleKey.T) TreeScreen.Show();
+            if (key == ConsoleKey.I) Items.Inventory();
             if (key == ConsoleKey.Escape)
             {
                 Log("Quit? Press Y to confirm.");
@@ -35,19 +47,45 @@ static class World
             var next = (X: _pos.X + dx, Y: _pos.Y + dy);
             if (_map.Encounters.TryGetValue(next, out var enc))
             {
-                var outcome = Battle.Fight(enc, _rng);
-                if (outcome == Outcome.Lost) { End("GAME OVER", Rgb.Red); return; }
-                if (outcome == Outcome.Won) { _map.Encounters.Remove(next); _pos = next; }
+                if (Fight(enc) == Outcome.Won) { _map.Encounters.Remove(next); _pos = next; }
                 continue;
             }
+            if (Marker(next) is { Solid: true }) { Trigger(next); continue; } // talk to an NPC, read a sign, open a chest
             if (!_map.Walkable(next.X, next.Y)) continue;
             _pos = next;
-            if (_map.Tile(next.X, next.Y).Stairs)
+            if (Marker(_pos) != null) Trigger(_pos); // stepped onto a trigger
+            if (_map.Tile(_pos.X, _pos.Y).Stairs)
             {
-                if (_floor == Db.Game.Floors.Count - 1) { End($"You have conquered {Db.Game.Title}.", Rgb.Yellow); return; }
+                if (_floor == Db.Game.Floors.Count - 1)
+                {
+                    Script.Fire("end");
+                    End($"You have conquered {Db.Game.Title}.", Rgb.Yellow);
+                    return;
+                }
                 Enter(_floor + 1);
             }
         }
+    }
+
+    // Any battle, from the map or a story scene, with its story events around it. Losing ends the game.
+    public static Outcome Fight(string encounter)
+    {
+        Script.Fire("battleStart", encounter: encounter);
+        var outcome = Battle.Fight(encounter, _rng);
+        if (outcome == Outcome.Lost) throw new GameOver();
+        if (outcome == Outcome.Won) Script.Fire("battleWon", encounter: encounter);
+        return outcome;
+    }
+
+    // A marker only exists while its condition holds.
+    static MarkerDef? Marker((int X, int Y) p) =>
+        _map.Markers.TryGetValue(p, out var g) && Script.Met(Db.Markers[g].If) ? Db.Markers[g] : null;
+
+    static void Trigger((int X, int Y) p)
+    {
+        var m = Db.Markers[_map.Markers[p]];
+        if (m.Once) _map.Markers.Remove(p);
+        Script.Run(m.Scene);
     }
 
     static void Enter(int i)
@@ -60,11 +98,20 @@ static class World
         // ponytail: full rest on every new floor; make it a game.json option if a game wants attrition between floors
         foreach (var h in Party.Heroes) (h.Hp, h.Mp) = (h.Stat("hp"), h.Stat("mp"));
         Log(i == 0 ? $"Welcome to {Db.Game.Title}." : $"You descend to floor {i + 1}. The party rests.");
+        if (i == 0) Script.Fire("start");
+        Script.Fire("floor", floor: i + 1);
     }
 
     static void Log(string s) => _log.Add(s);
 
     static void Draw()
+    {
+        DrawMap();
+        Screen.Present();
+    }
+
+    // The map and status bar, without presenting, so story boxes can draw on top.
+    public static void DrawMap()
     {
         Screen.Clear();
         int viewW = Screen.W, viewH = Screen.H - 4;
@@ -82,19 +129,20 @@ static class World
                 At(x, y, _map.Cells[x, y], Rgb.Hex(_map.Tile(x, y).Color));
         foreach (var ((x, y), id) in _map.Encounters)
             At(x, y, Db.Encounters[id].Glyph, Rgb.Hex(Db.Encounters[id].Color));
+        foreach (var (p, g) in _map.Markers)
+            if (Marker(p) is { } m) At(p.X, p.Y, m.Show ?? g, Rgb.Hex(m.Color));
         At(_pos.X, _pos.Y, '@', Rgb.Hex(Db.Game.PlayerColor));
 
         int hud = Screen.H - 4;
         Screen.Text(0, hud, new string('-', Screen.W), Rgb.Gray);
-        Screen.Text(2, hud, " arrows/WASD move   T skill trees   Esc quit ", Rgb.Gray);
-        var status = $"{Db.Game.Title}  floor {_floor + 1}/{Db.Game.Floors.Count}   " +
+        Screen.Text(2, hud, " arrows/WASD move   I items   T skill trees   Esc quit ", Rgb.Gray);
+        var status = $"{Db.Game.Title}  floor {_floor + 1}/{Db.Game.Floors.Count}   {Party.Gold} {Db.Game.Currency}   " +
             string.Join("   ", Party.Heroes.Select(h => $"{h.Name} Lv{h.Level} {h.Hp}/{h.Stat("hp")}"));
         Screen.Text(1, hud + 1, status, Rgb.Yellow);
         if (Party.Progress.Points > 0 || Party.Heroes.Any(h => h.Progress.Points > 0))
             Screen.Text(1 + status.Length + 3, hud + 1, "(skill points to spend)", Rgb.Green);
         var shown = _log.TakeLast(2).ToList();
         for (int i = 0; i < shown.Count; i++) Screen.Text(1, hud + 2 + i, shown[i], Rgb.White);
-        Screen.Present();
     }
 
     static void End(string text, Rgb color)

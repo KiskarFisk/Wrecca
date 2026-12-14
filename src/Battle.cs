@@ -1,6 +1,6 @@
 enum Outcome { Won, Lost, Fled }
 
-// Classic JRPG battle: foes drawn as ASCII art up top, the party below, everyone acting in speed order each round.
+// Classic JRPG battle told in text: foes listed up top, a running log, the party below, everyone acting in speed order each round.
 static class Battle
 {
     static List<Enemy> _foes = [];
@@ -50,7 +50,7 @@ static class Battle
         {
             while (true)
             {
-                switch (Choose(["Attack", "Skill", "Defend", "Run"]))
+                switch (Choose(["Attack", "Skill", "Item", "Defend", "Run"]))
                 {
                     case 0:
                         if (Act(h, Db.Skills["attack"])) return false;
@@ -65,10 +65,16 @@ static class Battle
                         if (Act(h, skill)) return false;
                         break;
                     case 2:
+                        var bag = Party.ItemIds.Where(id => Db.Items[id].Kind == "consumable").OrderBy(id => Db.Items[id].Name).ToList();
+                        if (bag.Count == 0) { Log("No items to use."); break; }
+                        int which = Choose(bag.Select(id => $"{Db.Items[id].Name,-16} x{Party.Count(id)}").ToList());
+                        if (which >= 0 && UseItem(h, bag[which])) return false;
+                        break;
+                    case 3:
                         h.Defending = true;
                         Log($"{h.Name} defends.");
                         return false;
-                    case 3:
+                    case 4:
                         if (!enc.CanRun) { Log("There is no escape!"); break; }
                         if (_rng.Next(100) < RunChance()) { Log("The party escaped."); Pause(); return true; }
                         Log("Couldn't escape!");
@@ -92,6 +98,20 @@ static class Battle
         };
         if (targets == null) return false;
         Use(user, s, targets);
+        return true;
+    }
+
+    // Pick targets for an item and use it; false if there was no one to use it on or the player backed out.
+    static bool UseItem(Hero user, string id)
+    {
+        var it = Db.Items[id];
+        var pool = Items.Targets(it, [.. _foes]);
+        if (pool.Count == 0) { Log("No one to use that on."); return false; }
+        var targets = it.Target is "ally" or "enemy" ? PickOne(pool) : pool;
+        if (targets == null) return false;
+        Party.AddItem(id, -1);
+        Log($"{user.Name} uses {it.Name}!");
+        foreach (var t in targets) Log("  " + Items.Apply(it, t));
         return true;
     }
 
@@ -161,9 +181,13 @@ static class Battle
 
     static void Victory()
     {
-        int xp = _foes.Sum(f => f.Def.Xp);
+        int xp = _foes.Sum(f => f.Def.Xp), gold = _foes.Sum(f => f.Def.Gold);
         var survivors = Party.Heroes.Where(h => h.Alive).ToList();
-        Log($"Victory! Survivors gain {xp} XP.");
+        Party.Gold += gold;
+        Log($"Victory! Survivors gain {xp} XP." + (gold > 0 ? $" Found {gold} {Db.Game.Currency}." : ""));
+        foreach (var f in _foes)
+            foreach (var (item, chance) in f.Def.Drops ?? [])
+                if (_rng.Next(100) < chance) { Party.AddItem(item, 1); Log($"{f.Name} dropped {Db.Items[item].Name}."); }
         foreach (var h in survivors)
             foreach (var news in h.GainXp(xp)) Log(news);
         Party.Award(r => r.PerBattle, survivors);
@@ -211,23 +235,18 @@ static class Battle
         Screen.Clear();
         int W = Screen.W, H = Screen.H;
 
-        // Foes, each in its own column, art bottom-aligned above name and health bar.
-        int col = W / Math.Max(1, _foes.Count);
-        int artH = _foes.Max(f => f.Art.Length);
+        // Foes, one line each, mirroring the party box below.
+        Screen.Box(0, 0, W, _foes.Count + 2, Rgb.Gray);
         for (int i = 0; i < _foes.Count; i++)
         {
             var f = _foes[i];
-            if (!f.Alive) continue;
-            int cx = col * i + col / 2, artW = f.Art.Select(l => l.Length).DefaultIfEmpty(0).Max();
-            for (int j = 0; j < f.Art.Length; j++) Screen.Text(cx - artW / 2, 1 + artH - f.Art.Length + j, f.Art[j], f.Color);
             bool targeted = f == _target;
-            var label = (targeted ? "> " : "") + f.Name;
-            Screen.Text(cx - label.Length / 2, artH + 2, label, targeted ? Rgb.Yellow : Rgb.White);
-            Screen.Text(cx - 6, artH + 3, Screen.Bar(f.Hp, f.Stat("hp"), 10), Rgb.Red);
+            var row = $"{(targeted ? ">" : " ")} {f.Name,-20} " + (f.Alive ? $"HP {Screen.Bar(f.Hp, f.Stat("hp"), 10)}" : "defeated");
+            Screen.Text(2, 1 + i, row, !f.Alive ? Rgb.Gray : targeted ? Rgb.Yellow : f.Color);
         }
 
         // Battle log.
-        int logTop = artH + 5, partyTop = H - Party.Heroes.Count - 2;
+        int logTop = _foes.Count + 2, partyTop = H - Party.Heroes.Count - 2;
         Screen.Box(0, logTop, W, partyTop - logTop, Rgb.Gray);
         var shown = _log.TakeLast(Math.Max(0, partyTop - logTop - 2)).ToList();
         for (int i = 0; i < shown.Count; i++) Screen.Text(2, logTop + 1 + i, shown[i], Rgb.White);

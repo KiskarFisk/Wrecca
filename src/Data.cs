@@ -1,12 +1,20 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-// Everything a game is made of lives in its game folder as JSON, text maps and text art.
+// Everything a game is made of lives in its game folder as JSON, text maps and story scripts.
 record TileDef(string Name, string Color = "#aaaaaa", bool Walk = true, bool Stairs = false);
 record SkillDef(string Name, string Desc = "", int Mp = 0, int Power = 10, string Stat = "atk", string Kind = "damage", string Target = "enemy");
 record ClassDef(string Name, Dictionary<string, int> Base, Dictionary<string, int>? Growth = null, List<string>? Skills = null, List<string>? Trees = null);
-record HeroDef(string Name, string Class, List<string>? Trees = null);
-record EnemyDef(string Name, Dictionary<string, int> Stats, string Color = "#cc5544", string? Art = null, List<string>? Skills = null, int Xp = 1);
+record HeroDef(string Name, string Class, List<string>? Trees = null, List<string>? Equip = null);
+record EnemyDef(string Name, Dictionary<string, int> Stats, string Color = "#cc5544", List<string>? Skills = null, int Xp = 1,
+    int Gold = 0, Dictionary<string, int>? Drops = null);
+// kind: consumable (Hp/Mp/Revive/Damage effects), equipment (Slot + Stats), key (story items, checked with item:id).
+record ItemDef(string Name, string Desc = "", string Kind = "consumable", int Price = 0, string Target = "ally",
+    int Hp = 0, int Mp = 0, bool Revive = false, int Damage = 0, string? Slot = null, Dictionary<string, int>? Stats = null, List<string>? Classes = null);
+record EventDef(string On, string Scene, int? Floor = null, string? Encounter = null, string? If = null, bool Once = true);
+record MarkerDef(string Scene, string Color = "#ffffff", char? Show = null, bool Solid = true, bool Once = false, string? If = null);
+record StoryDef(Dictionary<string, string>? Speakers = null, List<EventDef>? Events = null,
+    Dictionary<string, MarkerDef>? Markers = null, Dictionary<string, List<string>>? Shops = null);
 record EncounterDef(char Glyph, List<string> Enemies, string Color = "#cc5544", bool CanRun = true);
 record NodeDef(string Name, string Desc = "", int Cost = 1, int MaxRank = 1, List<string>? Requires = null, Dictionary<string, int>? Stats = null, List<string>? Skills = null);
 record TreeDef(string Name, Dictionary<string, NodeDef> Nodes);
@@ -14,7 +22,8 @@ record PointRule(int PerLevel = 0, int PerBattle = 0, int PerFloor = 0);
 record GenDef(int W = 60, int H = 24, int Rooms = 8, int MinRoom = 4, int MaxRoom = 12, List<string>? Encounters = null, int EncounterCount = 4, int? Seed = null);
 record FloorDef(string? Map = null, GenDef? Gen = null);
 record GameDef(string Title, List<HeroDef> Party, List<FloorDef> Floors, List<string>? PartyTrees = null,
-    PointRule? HeroPoints = null, PointRule? PartyPoints = null, int XpBase = 10, string PlayerColor = "#ffffff");
+    PointRule? HeroPoints = null, PointRule? PartyPoints = null, int XpBase = 10, string PlayerColor = "#ffffff",
+    string Currency = "gold", int Gold = 0, Dictionary<string, int>? Items = null);
 
 static class Db
 {
@@ -26,6 +35,9 @@ static class Db
     public static Dictionary<string, EnemyDef> Enemies = [];
     public static Dictionary<string, EncounterDef> Encounters = [];
     public static Dictionary<string, TreeDef> Trees = [];
+    public static Dictionary<string, ItemDef> Items = [];
+    public static StoryDef Story = new();
+    public static Dictionary<char, MarkerDef> Markers = [];
 
     static readonly JsonSerializerOptions Opt = new()
     {
@@ -40,16 +52,22 @@ static class Db
     {
         Dir = dir;
         Game = Read<GameDef>("game.json");
-        Tiles = Read<Dictionary<string, TileDef>>("tiles.json").ToDictionary(
-            t => t.Key.Length == 1 ? t.Key[0] : throw new InvalidDataException($"tiles.json: key '{t.Key}' must be one character"),
-            t => t.Value);
+        Tiles = Glyphs(Read<Dictionary<string, TileDef>>("tiles.json"), "tiles.json");
         Skills = Read<Dictionary<string, SkillDef>>("skills.json");
         Classes = Read<Dictionary<string, ClassDef>>("classes.json");
         Enemies = Read<Dictionary<string, EnemyDef>>("enemies.json");
         Encounters = Read<Dictionary<string, EncounterDef>>("encounters.json");
         Trees = Read<Dictionary<string, TreeDef>>("trees.json");
+        // Items and story are optional: a game can do without either.
+        Items = File.Exists(Path.Combine(Dir, "items.json")) ? Read<Dictionary<string, ItemDef>>("items.json") : [];
+        Story = File.Exists(Path.Combine(Dir, "story.json")) ? Read<StoryDef>("story.json") : new();
+        Markers = Glyphs(Story.Markers ?? [], "story.json markers");
         Validate();
     }
+
+    static Dictionary<char, T> Glyphs<T>(Dictionary<string, T> d, string where) => d.ToDictionary(
+        t => t.Key.Length == 1 ? t.Key[0] : throw new InvalidDataException($"{where}: key '{t.Key}' must be one character"),
+        t => t.Value);
 
     static T Read<T>(string file)
     {
@@ -100,8 +118,46 @@ static class Db
             Need(e.Stats.GetValueOrDefault("hp") > 0, $"enemies.json {id}: stats need hp");
             Refs(e.Skills, Skills, $"enemies.json {id} skills");
             Color(e.Color, $"enemies.json {id}");
-            Need(e.Art == null || File.Exists(Path.Combine(Dir, e.Art)), $"enemies.json {id}: art file '{e.Art}' not found");
+            Need(e.Gold >= 0, $"enemies.json {id}: gold can't be negative");
+            Refs(e.Drops?.Keys, Items, $"enemies.json {id} drops");
+            Need((e.Drops ?? []).Values.All(p => p is > 0 and <= 100), $"enemies.json {id}: drop chances are percents from 1 to 100");
         }
+
+        foreach (var (id, it) in Items)
+        {
+            var where = $"items.json {id}";
+            Need(it.Kind is "consumable" or "equipment" or "key", $"{where}: kind must be consumable, equipment or key");
+            Need(it.Target is "ally" or "allAllies" or "enemy" or "allEnemies", $"{where}: unknown target '{it.Target}'");
+            Need(it.Price >= 0, $"{where}: price can't be negative");
+            Need(it.Kind != "equipment" || it.Slot != null, $"{where}: equipment needs a slot");
+            Refs(it.Classes, Classes, $"{where} classes");
+        }
+        Need(Game.Gold >= 0, "game.json: gold can't be negative");
+        Refs(Game.Items?.Keys, Items, "game.json items");
+        foreach (var h in Game.Party)
+            foreach (var e in h.Equip ?? [])
+                Need(Items.TryGetValue(e, out var it) && it.Kind == "equipment" && (it.Classes == null || it.Classes.Contains(h.Class)),
+                    $"game.json party {h.Name}: '{e}' isn't equipment a {h.Class} can wear");
+
+        foreach (var (name, c) in Story.Speakers ?? []) Color(c, $"story.json speaker {name}");
+        foreach (var (g, m) in Markers)
+        {
+            Color(m.Color, $"story.json marker '{g}'");
+            Need(g != '@' && !Tiles.ContainsKey(g) && Encounters.Values.All(e => e.Glyph != g), $"story.json marker '{g}': clashes with '@', a tile or an encounter");
+        }
+        foreach (var (id, list) in Story.Shops ?? []) Refs(list, Items, $"story.json shop {id}");
+        errs.AddRange(Script.Load(Dir));
+        foreach (var e in Story.Events ?? [])
+        {
+            Need(e.On is "start" or "floor" or "battleStart" or "battleWon" or "end", $"story.json event '{e.On}': on must be start, floor, battleStart, battleWon or end");
+            Need(e.Floor is null || (e.Floor >= 1 && e.Floor <= Game.Floors.Count), $"story.json event {e.On}: floor {e.Floor} doesn't exist");
+            Refs(e.Encounter == null ? null : [e.Encounter], Encounters, $"story.json event {e.On}");
+        }
+        var scenes = (Story.Events ?? []).Select(e => (e.Scene, $"story.json event {e.On}"))
+            .Concat(Markers.Select(m => (m.Value.Scene, $"story.json marker '{m.Key}'")));
+        foreach (var (scene, where) in scenes) Need(Script.Scenes.ContainsKey(scene), $"{where}: unknown scene '{scene}'");
+        foreach (var cond in (Story.Events ?? []).Select(e => e.If).Concat(Markers.Values.Select(m => m.If)))
+            errs.AddRange(Script.CondErrors(cond, "story.json"));
 
         foreach (var (id, e) in Encounters)
         {

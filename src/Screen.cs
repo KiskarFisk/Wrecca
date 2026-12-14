@@ -56,18 +56,25 @@ static class Screen
 
     public static void Center(int y, string s, Rgb fg) => Text((W - s.Length) / 2, y, s, fg);
 
-    // Word-wrap text into a column; returns the number of lines used.
-    public static int Wrap(int x, int y, int width, string text, Rgb fg)
+    public static List<string> WrapText(string text, int width)
     {
-        int lines = 0;
+        var lines = new List<string>();
         var cur = "";
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (cur.Length > 0 && cur.Length + 1 + word.Length > width) { Text(x, y + lines++, cur, fg); cur = word; }
+            if (cur.Length > 0 && cur.Length + 1 + word.Length > width) { lines.Add(cur); cur = word; }
             else cur = cur.Length == 0 ? word : cur + " " + word;
         }
-        if (cur.Length > 0) Text(x, y + lines++, cur, fg);
+        if (cur.Length > 0) lines.Add(cur);
         return lines;
+    }
+
+    // Word-wrap text into a column; returns the number of lines used.
+    public static int Wrap(int x, int y, int width, string text, Rgb fg)
+    {
+        var lines = WrapText(text, width);
+        for (int i = 0; i < lines.Count; i++) Text(x, y + i, lines[i], fg);
+        return lines.Count;
     }
 
     // A +--+ box with a blank interior.

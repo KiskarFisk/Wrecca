@@ -14,13 +14,11 @@ class Fighter
 class Enemy : Fighter
 {
     public readonly EnemyDef Def;
-    public readonly string[] Art;
 
     public Enemy(EnemyDef d, string name)
     {
         (Def, Name, Stats, Skills, Color) = (d, name, new(d.Stats), d.Skills ?? [], Rgb.Hex(d.Color));
         (Hp, Mp) = (Stat("hp"), Stat("mp"));
-        Art = d.Art == null ? [] : File.ReadAllLines(Path.Combine(Db.Dir, d.Art));
     }
 }
 
@@ -69,11 +67,13 @@ class Hero : Fighter
     public readonly HeroDef Def;
     public readonly ClassDef Class;
     public readonly Progress Progress = new();
+    public readonly Dictionary<string, string> Equipped = []; // slot -> item id
     public int Level = 1, Xp;
 
     public Hero(HeroDef d)
     {
         (Def, Class, Name) = (d, Db.Classes[d.Class], d.Name);
+        foreach (var id in d.Equip ?? []) Equipped[Db.Items[id].Slot!] = id;
         Refresh();
         (Hp, Mp) = (Stat("hp"), Stat("mp"));
     }
@@ -88,6 +88,8 @@ class Hero : Fighter
         int oldHp = Stat("hp"), oldMp = Stat("mp");
         Stats = new(Class.Base);
         foreach (var (s, v) in Class.Growth ?? []) Stats[s] = Stats.GetValueOrDefault(s) + v * (Level - 1);
+        foreach (var id in Equipped.Values)
+            foreach (var (s, v) in Db.Items[id].Stats ?? []) Stats[s] = Stats.GetValueOrDefault(s) + v;
         Skills = [.. Class.Skills ?? []];
         Progress.Apply(Trees, Stats, Skills);
         Party.Progress.Apply(Db.Game.PartyTrees ?? [], Stats, Skills);
@@ -116,6 +118,18 @@ static class Party
 {
     public static List<Hero> Heroes = [];
     public static readonly Progress Progress = new();
+    public static int Gold;
+    static readonly Dictionary<string, int> _items = [];
+
+    public static IEnumerable<string> ItemIds => _items.Keys;
+    public static int Count(string item) => _items.GetValueOrDefault(item);
+
+    // Add (or with a negative count, remove) items; an item at zero leaves the bag.
+    public static void AddItem(string item, int n)
+    {
+        int left = Count(item) + n;
+        if (left > 0) _items[item] = left; else _items.Remove(item);
+    }
 
     public static void Refresh() => Heroes.ForEach(h => h.Refresh());
 

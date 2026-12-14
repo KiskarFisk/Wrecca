@@ -1,0 +1,17 @@
+{
+  // kind: consumable | equipment | key. Sell price is half of price.
+  // Consumables: hp, mp, damage, revive (with hp as the HP it comes back with). target: ally | allAllies | enemy | allEnemies
+  // Equipment: slot (any name; one item per slot), stats, and optionally classes that can wear it.
+  "potion":     { "name": "Potion", "desc": "Bitter, but it closes wounds.", "price": 20, "hp": 30 },
+  "ether":      { "name": "Ether", "desc": "Tastes like a thunderstorm.", "price": 40, "mp": 15 },
+  "salts":      { "name": "Smelling Salts", "desc": "Strong enough to wake the fallen.", "price": 80, "revive": true, "hp": 20 },
+  "tonic":      { "name": "Camp Tonic", "desc": "A swig for everyone.", "price": 90, "hp": 20, "target": "allAllies" },
+  "firebomb":   { "name": "Firebomb", "desc": "A clay jar of lamp oil and bad intentions.", "price": 60, "damage": 25, "target": "allEnemies" },
+  "rusty_sword": { "name": "Rusty Sword", "kind": "equipment", "slot": "weapon", "price": 10, "stats": { "atk": 2 }, "classes": ["warrior"] },
+  "iron_sword": { "name": "Iron Sword", "kind": "equipment", "slot": "weapon", "price": 120, "stats": { "atk": 6 }, "classes": ["warrior"] },
+  "oak_staff":  { "name": "Oak Staff", "kind": "equipment", "slot": "weapon", "price": 10, "stats": { "mag": 2 }, "classes": ["mage"] },
+  "star_staff": { "name": "Star Staff", "kind": "equipment", "slot": "weapon", "price": 140, "stats": { "mag": 6, "mp": 5 }, "classes": ["mage"] },
+  "leather":    { "name": "Leather Coat", "kind": "equipment", "slot": "body", "price": 40, "stats": { "def": 2 } },
+  "chainmail":  { "name": "Chainmail", "kind": "equipment", "slot": "body", "price": 150, "stats": { "def": 5, "hp": 8 }, "classes": ["warrior"] },
+  "sigil":      { "name": "Drowned Sigil", "kind": "key", "desc": "A king's seal, green with river rot." }
+}

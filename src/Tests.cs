@@ -40,6 +40,25 @@ static class Tests
         Db.Trees.Remove("_test");
 
         Check(Battle.Damage(1, 999, 10, true, new Random(1)) == 1, "damage never drops below 1");
+
+        // Items and story conditions.
+        var anyItem = Db.Items.Keys.First();
+        Party.AddItem(anyItem, 2);
+        Party.AddItem(anyItem, -2);
+        Check(!Party.ItemIds.Contains(anyItem), "an item at zero leaves the bag");
+        Script.Flags.Add("_seen");
+        Party.Gold = 10;
+        Check(Script.Met("_seen, !_unseen, gold:10") && Script.Met(null), "conditions that hold");
+        Check(!Script.Met("_unseen") && !Script.Met("gold:11") && !Script.Met($"item:{anyItem}"), "conditions that fail");
+        Party.AddItem(anyItem, 1);
+        Check(Script.Met($"item:{anyItem}"), "item condition");
+        var potion = new ItemDef("Test Potion", Hp: 30);
+        var hurt = new Fighter { Hp = 5, Stats = new() { ["hp"] = 20 } };
+        Items.Apply(potion, hurt);
+        Check(hurt.Hp == 20, "healing stops at max HP");
+        hurt.Hp = 0;
+        Items.Apply(potion, hurt);
+        Check(hurt.Hp == 0, "a plain potion doesn't revive");
         Console.WriteLine("All checks passed.");
     }
 

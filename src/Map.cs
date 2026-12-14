@@ -5,6 +5,7 @@ class Map
     public readonly char[,] Cells;
     public (int X, int Y) Start;
     public readonly Dictionary<(int X, int Y), string> Encounters = [];
+    public readonly Dictionary<(int X, int Y), char> Markers = []; // story markers: NPCs, signs, chests, hidden triggers
 
     Map(int w, int h, char fill)
     {
@@ -18,7 +19,7 @@ class Map
     public TileDef Tile(int x, int y) => Db.Tiles[Cells[x, y]];
     public bool Walkable(int x, int y) => In(x, y) && Tile(x, y).Walk;
 
-    // Handmade map: a text file drawn with tile glyphs, '@' for the start and encounter glyphs for foes.
+    // Handmade map: a text file drawn with tile glyphs, '@' for the start, encounter glyphs for foes and marker glyphs for story.
     public static Map Load(string file)
     {
         var lines = File.ReadAllLines(Path.Combine(Db.Dir, file));
@@ -38,6 +39,7 @@ class Map
                 var c = lines[y][x];
                 if (c == '@') { m.Start = (x, y); hasStart = true; c = '.'; }
                 else if (byGlyph.TryGetValue(c, out var enc)) { m.Encounters[(x, y)] = enc; c = '.'; }
+                else if (Db.Markers.ContainsKey(c)) { m.Markers[(x, y)] = c; c = '.'; }
                 else if (!Db.Tiles.ContainsKey(c)) throw new InvalidDataException($"{file} line {y + 1} column {x + 1}: unknown glyph '{c}'");
                 m.Cells[x, y] = c;
             }

@@ -1,0 +1,114 @@
+// Scenes start with "# name" ("# name full" for a full-screen scene).
+// Plain lines are narration. "Name: words" is speech when Name is a hero or a story.json speaker.
+// "? text -> scene" is a choice (leave off "-> scene" to carry on). Commands start with @:
+//   @set flag  @clear flag  @goto scene  @if condition -> scene  @end
+//   @give item [n]  @take item [n]  @gold n  @xp n  @heal  @battle encounter  @shop id
+// Conditions: flag, !flag, item:id, gold:N, comma-separated.
+
+# intro full
+The keep sank in a single night, and the river closed over its towers.
+For forty years the water kept its secrets.
+Now the river is falling, and the old gate stands open again.
+Aldric: Stay close. The stones are slick.
+Mira: The stones are the least of it. Something down there is still awake.
+
+# tollan
+@if asked_tollan -> tollan_again
+Tollan: Travelers! Going down there? Then you'll want supplies, friends.
+? Show me your wares -> tollan_shop
+? What happened to this place? -> tollan_lore
+? Nothing for now.
+
+# tollan_again
+Tollan: Back again? Still breathing, I see.
+? Show me your wares -> tollan_shop
+? Can you patch us up? -> tollan_rest
+? Nothing for now.
+
+# tollan_shop
+@shop tollan
+Tollan: Come back alive. Dead customers never pay.
+
+# tollan_rest
+@if !gold:30 -> tollan_broke
+Tollan: Thirty gold for a hot meal and a dry blanket.
+? Pay 30 gold -> tollan_paid
+? Not today.
+
+# tollan_paid
+@gold -30
+@heal
+Tollan: Good as new. Well, good as used.
+
+# tollan_broke
+Tollan: A rest costs thirty gold, friend, and your purse is lighter than that.
+
+# tollan_lore
+Tollan: The old king wouldn't leave when the river rose. Sat on his throne and let it take him.
+Tollan: They say he's still down there. Still king of something.
+Mira: Of what, exactly?
+Tollan: Of whatever drowns. Here, take this for luck. You'll need it more than I will.
+@give potion 2
+@set asked_tollan
+
+# gate_chest
+You pry open a waterlogged chest.
+@give ether
+@gold 25
+
+# cold_water
+Icy water seeps over your boots. The river is not done falling.
+Aldric: Keep moving.
+
+# descent
+The stair spirals down into the dark. Somewhere below, water drips in a slow, steady rhythm.
+
+# throne_room full
+The last stair ends in a hall of black water.
+At its far end, beneath a crown of rust, something sits on a throne that should have rotted long ago.
+Mira: That's him.
+Aldric: Then this is where it ends.
+
+# throne_chest
+Half sunk in silt lies a chest bearing the royal seal.
+@give sigil
+@give salts
+Mira: His seal. Maybe it still means something to him.
+
+# king_intro
+The water stills. A vast shape rises from the drowned throne.
+King: You come to drown with me?
+@if item:sigil -> king_sigil
+? We came to end this.
+? Your Majesty, stand aside. -> king_polite
+
+# king_sigil
+Mira holds up the Drowned Sigil. The king's eyes follow it.
+King: My seal... You carry it like a thief.
+@set showed_sigil
+King: Then I will take it back from your bones.
+
+# king_polite
+King: Courtesy. I had forgotten it.
+@set polite
+King: It changes nothing.
+
+# king_falls
+The king sinks back beneath the black water, and does not rise.
+@if showed_sigil -> king_falls_sigil
+@xp 20
+
+# king_falls_sigil
+The Drowned Sigil grows warm, then crumbles into clean river sand.
+Mira: He wanted it back. Now nobody has it.
+@take sigil
+@xp 40
+
+# ending full
+Light finds the throne room for the first time in forty years.
+@if polite -> ending_polite
+The river will rise again one day. But not for this king.
+
+# ending_polite
+Somewhere in the dark, a tired voice says thank you.
+The river will rise again one day. But not for this king.
