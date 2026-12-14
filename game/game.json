@@ -13,6 +13,7 @@
   "currency": "gold",                    // what money is called
   "gold": 50,                            // starting money
   "items": { "potion": 3 },              // starting items
+  "saveAnywhere": true,                  // save from the Esc menu; false = only where a story scene runs @save
   "floors": [
     { "map": "maps/gate.txt" },
     { "gen": { "w": 64, "h": 26, "rooms": 9, "encounters": ["slimes", "rats", "goblins"], "encounterCount": 5 } },

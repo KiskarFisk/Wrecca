@@ -5,10 +5,18 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DefaultItemExcludes>$(DefaultItemExcludes);exports/**</DefaultItemExcludes>
+    <!-- The game shipped with the engine. `export` points this at the game being exported. -->
+    <WreccaGame Condition="'$(WreccaGame)' == ''">game</WreccaGame>
   </PropertyGroup>
 
-  <ItemGroup>
-    <None Include="game/**" CopyToOutputDirectory="PreserveNewest" />
+  <!-- The game's files go beside the program as game/, or with WreccaPack=true inside it. -->
+  <ItemGroup Condition="'$(WreccaPack)' != 'true'">
+    <None Include="$(WreccaGame)/**" Link="game/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WreccaPack)' == 'true'">
+    <EmbeddedResource Include="$(WreccaGame)/**" LogicalName="game/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

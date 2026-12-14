@@ -1,4 +1,7 @@
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
 // Everything a game is made of lives in its game folder as JSON, text maps and story scripts.
@@ -23,7 +26,53 @@ record GenDef(int W = 60, int H = 24, int Rooms = 8, int MinRoom = 4, int MaxRoo
 record FloorDef(string? Map = null, GenDef? Gen = null);
 record GameDef(string Title, List<HeroDef> Party, List<FloorDef> Floors, List<string>? PartyTrees = null,
     PointRule? HeroPoints = null, PointRule? PartyPoints = null, int XpBase = 10, string PlayerColor = "#ffffff",
-    string Currency = "gold", int Gold = 0, Dictionary<string, int>? Items = null);
+    string Currency = "gold", int Gold = 0, Dictionary<string, int>? Items = null, bool SaveAnywhere = true);
+
+// JSON code generated at build time instead of reflection, so exports can be trimmed small. Every type read or written goes here.
+[JsonSerializable(typeof(GameDef))]
+[JsonSerializable(typeof(Dictionary<string, TileDef>))]
+[JsonSerializable(typeof(Dictionary<string, SkillDef>))]
+[JsonSerializable(typeof(Dictionary<string, ClassDef>))]
+[JsonSerializable(typeof(Dictionary<string, EnemyDef>))]
+[JsonSerializable(typeof(Dictionary<string, EncounterDef>))]
+[JsonSerializable(typeof(Dictionary<string, TreeDef>))]
+[JsonSerializable(typeof(Dictionary<string, ItemDef>))]
+[JsonSerializable(typeof(StoryDef))]
+[JsonSerializable(typeof(SaveData))]
+partial class JsonTypes : JsonSerializerContext;
+
+// Game files come from the game folder, or from inside the program when an export packed them in (export --single).
+static class Files
+{
+    static readonly Assembly Self = typeof(Files).Assembly;
+    static readonly Dictionary<string, string> Packed = Self.GetManifestResourceNames()
+        .Where(n => n.Replace('\\', '/').StartsWith("game/"))
+        .ToDictionary(n => n.Replace('\\', '/')[5..], n => n);
+    public static bool HasPacked => Packed.Count > 0;
+    public static bool UsePacked;
+
+    static string Norm(string rel) => rel.Replace('\\', '/');
+    public static bool Exists(string rel) => UsePacked ? Packed.ContainsKey(Norm(rel)) : File.Exists(Path.Combine(Db.Dir, rel));
+
+    public static string Read(string rel)
+    {
+        if (!UsePacked) return File.ReadAllText(Path.Combine(Db.Dir, rel));
+        if (!Packed.TryGetValue(Norm(rel), out var name)) throw new FileNotFoundException($"{rel} is missing");
+        using var r = new StreamReader(Self.GetManifestResourceStream(name)!);
+        return r.ReadToEnd();
+    }
+
+    public static string[] Lines(string rel) => Read(rel).ReplaceLineEndings("\n").Split('\n');
+
+    // The files directly in a folder with an extension, as sorted relative paths.
+    public static List<string> List(string folder, string ext)
+    {
+        var dir = Path.Combine(Db.Dir, folder);
+        var names = UsePacked ? Packed.Keys.Where(k => k.StartsWith(folder + "/") && !k[(folder.Length + 1)..].Contains('/')).Select(Path.GetFileName)
+            : Directory.Exists(dir) ? Directory.GetFiles(dir, "*" + ext).Select(Path.GetFileName) : [];
+        return [.. names.Where(n => n!.EndsWith(ext)).Order().Select(n => $"{folder}/{n}")];
+    }
+}
 
 static class Db
 {
@@ -39,8 +88,14 @@ static class Db
     public static StoryDef Story = new();
     public static Dictionary<char, MarkerDef> Markers = [];
 
-    static readonly JsonSerializerOptions Opt = new()
+    // A file-name-safe version of the title: the exported program's name and its save folder.
+    public static string ShortName => string.Concat(Game.Title.Where(char.IsAsciiLetterOrDigit)) is { Length: > 0 } s ? s : "Game";
+
+    public static JsonTypeInfo<T> Info<T>() => (JsonTypeInfo<T>)Json.GetTypeInfo(typeof(T)); // the trimmer-safe way to name a type
+
+    public static readonly JsonSerializerOptions Json = new()
     {
+        TypeInfoResolver = JsonTypes.Default,
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
@@ -59,8 +114,8 @@ static class Db
         Encounters = Read<Dictionary<string, EncounterDef>>("encounters.json");
         Trees = Read<Dictionary<string, TreeDef>>("trees.json");
         // Items and story are optional: a game can do without either.
-        Items = File.Exists(Path.Combine(Dir, "items.json")) ? Read<Dictionary<string, ItemDef>>("items.json") : [];
-        Story = File.Exists(Path.Combine(Dir, "story.json")) ? Read<StoryDef>("story.json") : new();
+        Items = Files.Exists("items.json") ? Read<Dictionary<string, ItemDef>>("items.json") : [];
+        Story = Files.Exists("story.json") ? Read<StoryDef>("story.json") : new();
         Markers = Glyphs(Story.Markers ?? [], "story.json markers");
         Validate();
     }
@@ -71,7 +126,7 @@ static class Db
 
     static T Read<T>(string file)
     {
-        try { return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(Dir, file)), Opt) ?? throw new InvalidDataException("file is empty"); }
+        try { return JsonSerializer.Deserialize(Files.Read(file), Info<T>()) ?? throw new InvalidDataException("file is empty"); }
         catch (Exception e) when (e is JsonException or InvalidDataException) { throw new InvalidDataException($"{file}: {e.Message}"); }
     }
 
@@ -146,7 +201,7 @@ static class Db
             Need(g != '@' && !Tiles.ContainsKey(g) && Encounters.Values.All(e => e.Glyph != g), $"story.json marker '{g}': clashes with '@', a tile or an encounter");
         }
         foreach (var (id, list) in Story.Shops ?? []) Refs(list, Items, $"story.json shop {id}");
-        errs.AddRange(Script.Load(Dir));
+        errs.AddRange(Script.Load());
         foreach (var e in Story.Events ?? [])
         {
             Need(e.On is "start" or "floor" or "battleStart" or "battleWon" or "end", $"story.json event '{e.On}': on must be start, floor, battleStart, battleWon or end");

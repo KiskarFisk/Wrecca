@@ -1,5 +1,5 @@
 // Walking the dungeon: the top-down map, encounters, story markers and events, and taking the stairs down.
-static class World
+static partial class World
 {
     static Map _map = null!;
     static int _floor;
@@ -7,17 +7,63 @@ static class World
     static readonly List<string> _log = [];
     static readonly Random _rng = new();
 
+    // The title screen; a game over comes back here, so the player can load their save.
     public static void Play()
     {
-        Party.Heroes = Db.Game.Party.Select(d => new Hero(d)).ToList();
-        Party.Gold = Db.Game.Gold;
-        foreach (var (id, n) in Db.Game.Items ?? []) Party.AddItem(id, n);
-        try
+        string? note = null;
+        while (true)
         {
-            Enter(0);
-            Explore();
+            List<string> options = HasSave ? ["Continue", "New game", "Quit"] : ["New game", "Quit"];
+            int pick = Menu(Db.Game.Title, options, note, overMap: false);
+            if (pick < 0 || options[pick] == "Quit") return;
+            try
+            {
+                if (options[pick] == "Continue" && (note = LoadGame()) != null) continue;
+                if (options[pick] == "New game")
+                {
+                    NewState();
+                    Party.Gold = Db.Game.Gold;
+                    foreach (var (id, n) in Db.Game.Items ?? []) Party.AddItem(id, n);
+                    Enter(0);
+                }
+                Explore();
+                return;
+            }
+            catch (GameOver) { End("GAME OVER", Rgb.Red); }
         }
-        catch (GameOver) { End("GAME OVER", Rgb.Red); }
+    }
+
+    static void NewState()
+    {
+        Party.Reset();
+        Script.Flags.Clear();
+        Script.Fired.Clear();
+        _log.Clear();
+    }
+
+    // A small centered menu, on its own screen or over the map. Returns the pick, or -1 for Esc.
+    static int Menu(string title, List<string> options, string? note, bool overMap)
+    {
+        int sel = 0;
+        while (true)
+        {
+            if (overMap) DrawMap(); else Screen.Clear();
+            int w = Math.Max(title.Length, options.Max(o => o.Length) + 4) + 8, h = options.Count + 4;
+            int x = (Screen.W - w) / 2, y = (Screen.H - h) / 2;
+            if (overMap) Screen.Box(x, y, w, h, Rgb.White);
+            Screen.Center(y + 1, title, Rgb.Yellow);
+            for (int i = 0; i < options.Count; i++)
+                Screen.Center(y + 3 + i, (i == sel ? "> " : "  ") + options[i] + "  ", i == sel ? Rgb.Yellow : Rgb.White);
+            if (note != null) Screen.Center(y + h + 1, note, Rgb.Red);
+            Screen.Present();
+            switch (Screen.Key().Key)
+            {
+                case ConsoleKey.UpArrow or ConsoleKey.W: sel = (sel + options.Count - 1) % options.Count; break;
+                case ConsoleKey.DownArrow or ConsoleKey.S: sel = (sel + 1) % options.Count; break;
+                case ConsoleKey.Enter or ConsoleKey.Spacebar: return sel;
+                case ConsoleKey.Escape: return -1;
+            }
+        }
     }
 
     static void Explore()
@@ -38,9 +84,10 @@ static class World
             if (key == ConsoleKey.I) Items.Inventory();
             if (key == ConsoleKey.Escape)
             {
-                Log("Quit? Press Y to confirm.");
-                Draw();
-                if (Screen.Key().Key == ConsoleKey.Y) return;
+                List<string> options = Db.Game.SaveAnywhere ? ["Resume", "Save game", "Quit"] : ["Resume", "Quit"];
+                int pick = Menu("Paused", options, null, overMap: true);
+                if (pick >= 0 && options[pick] == "Save game") Log(SaveGame());
+                if (pick >= 0 && options[pick] == "Quit") return;
             }
             if ((dx, dy) == (0, 0)) continue;
 
@@ -135,7 +182,7 @@ static class World
 
         int hud = Screen.H - 4;
         Screen.Text(0, hud, new string('-', Screen.W), Rgb.Gray);
-        Screen.Text(2, hud, " arrows/WASD move   I items   T skill trees   Esc quit ", Rgb.Gray);
+        Screen.Text(2, hud, " arrows/WASD move   I items   T skill trees   Esc menu", Rgb.Gray);
         var status = $"{Db.Game.Title}  floor {_floor + 1}/{Db.Game.Floors.Count}   {Party.Gold} {Db.Game.Currency}   " +
             string.Join("   ", Party.Heroes.Select(h => $"{h.Name} Lv{h.Level} {h.Hp}/{h.Stat("hp")}"));
         Screen.Text(1, hud + 1, status, Rgb.Yellow);

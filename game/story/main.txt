@@ -2,7 +2,7 @@
 // Plain lines are narration. "Name: words" is speech when Name is a hero or a story.json speaker.
 // "? text -> scene" is a choice (leave off "-> scene" to carry on). Commands start with @:
 //   @set flag  @clear flag  @goto scene  @if condition -> scene  @end
-//   @give item [n]  @take item [n]  @gold n  @xp n  @heal  @battle encounter  @shop id
+//   @give item [n]  @take item [n]  @gold n  @xp n  @heal  @battle encounter  @shop id  @save
 // Conditions: flag, !flag, item:id, gold:N, comma-separated.
 
 # intro full

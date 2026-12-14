@@ -10,24 +10,22 @@ static class Script
 {
     public static Dictionary<string, Scene> Scenes = [];
     public static readonly HashSet<string> Flags = [];
-    static readonly HashSet<int> _fired = [];
+    public static readonly HashSet<int> Fired = []; // indexes of story.json events already played
 
     // Parse every story file; returns the problems found.
-    public static List<string> Load(string dir)
+    public static List<string> Load()
     {
         var errs = new List<string>();
         Scenes = [];
-        var folder = Path.Combine(dir, "story");
-        if (!Directory.Exists(folder)) return errs;
         var speakers = (Db.Story.Speakers ?? []).Keys.Concat(Db.Game.Party.Select(h => h.Name)).ToHashSet();
-        foreach (var file in Directory.GetFiles(folder, "*.txt").Order())
+        foreach (var file in Files.List("story", ".txt"))
         {
             Scene? scene = null;
-            var lines = File.ReadAllLines(file);
+            var lines = Files.Lines(file);
             for (int n = 0; n < lines.Length; n++)
             {
                 var raw = lines[n].Trim();
-                var where = $"story/{Path.GetFileName(file)} line {n + 1}";
+                var where = $"{file} line {n + 1}";
                 if (raw.Length == 0 || raw.StartsWith("//")) continue;
                 if (raw[0] == '#')
                 {
@@ -98,7 +96,7 @@ static class Script
             case "shop":
                 Need(args.Length == 1 && (Db.Story.Shops ?? []).ContainsKey(args[0]), "@shop takes a shop id from story.json");
                 break;
-            case "end" or "heal":
+            case "end" or "heal" or "save":
                 break;
             default:
                 Need(false, $"unknown command @{l.Text}");
@@ -145,8 +143,8 @@ static class Script
         {
             var e = events[i];
             if (e.On != on || (e.Floor != null && e.Floor != floor) || (e.Encounter != null && e.Encounter != encounter)) continue;
-            if ((e.Once && _fired.Contains(i)) || !Met(e.If)) continue;
-            _fired.Add(i);
+            if ((e.Once && Fired.Contains(i)) || !Met(e.If)) continue;
+            Fired.Add(i);
             Run(e.Scene);
         }
     }
@@ -211,6 +209,7 @@ static class Script
                             break;
                         case "battle": World.Fight(l.Arg); break; // throws GameOver if the party falls
                         case "shop": Items.Shop(l.Arg); break;
+                        case "save": Note(World.SaveGame(), Rgb.Green); break; // save points, for games that turn saveAnywhere off
                     }
                     break;
             }

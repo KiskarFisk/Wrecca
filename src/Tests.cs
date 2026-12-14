@@ -59,6 +59,19 @@ static class Tests
         hurt.Hp = 0;
         Items.Apply(potion, hurt);
         Check(hurt.Hp == 0, "a plain potion doesn't revive");
+
+        // Saves: restoring a save and saving again gives back the same save; a save that doesn't fit the game is refused.
+        var tree = Db.Trees.First();
+        var save = new SaveData(0, 1, 1, ["#####", "#..>#", "#####"], [new(2, 1, Db.Encounters.Keys.First())], [],
+            [.. Db.Game.Party.Select(h => new HeroSave(3, 5, 7, 1, (h.Equip ?? []).ToDictionary(e => Db.Items[e].Slot!, e => e), 2,
+                [new(tree.Key, tree.Value.Nodes.Keys.First(), 1)]))],
+            4, [], 99, new() { [anyItem] = 3 }, ["_flag"], []);
+        World.Restore(save);
+        var json = System.Text.Json.JsonSerializer.Serialize(save, Db.Info<SaveData>());
+        Check(System.Text.Json.JsonSerializer.Serialize(World.Snapshot(), Db.Info<SaveData>()) == json, "save round trip");
+        Check(System.Text.Json.JsonSerializer.Deserialize(json, Db.Info<SaveData>()) is { Gold: 99 }, "save reads back");
+        try { World.Restore(save with { Items = new() { ["_no_such_item"] = 1 } }); Check(false, "a bad save was loaded"); }
+        catch (InvalidDataException) { }
         Console.WriteLine("All checks passed.");
     }
 

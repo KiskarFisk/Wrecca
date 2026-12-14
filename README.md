@@ -10,6 +10,7 @@ Wrecca is a custom, grid-based dungeon crawler engine. All visuals are ASCII art
 - **Story:** scenes written as plain text scripts, with speech, choices, flags and commands, played by events (game start, a floor, a battle, the ending) or by markers on the map (people, signs, chests, hidden triggers).
 - **Items and currency:** consumables, equipment and key items; enemy gold and drops; shops. The currency can be given any name.
 - **Progression:** skill trees, set up per game in data files rather than fixed by the engine. Supported options include: a tree per class or per character, trees shared by the party, several trees per character, nodes that can be ranked up, and a choice of how points are earned.
+- **Saving and exporting:** one save slot per game, saving anywhere or at save points. One command packages a game for Windows, Linux or macOS so players need nothing installed.
 - **Language:** C# on .NET 10. It draws to the terminal with ANSI true color and loads game data with System.Text.Json, so it needs no outside packages.
 
 ## Running
@@ -22,7 +23,7 @@ dotnet run -- path/to/game     # play another game folder
 dotnet run -- --test           # engine self-checks
 ```
 
-Controls: arrows or WASD to move and pick, Enter to confirm, Esc to go back, I for items, T for skill trees.
+Controls: arrows or WASD to move and pick, Enter to confirm, Esc to go back (on the map, Esc opens the menu to save or quit), I for items, T for skill trees.
 
 ## Making a game
 
@@ -43,3 +44,26 @@ A game is a folder of data and the engine reads all of it. Copy `game/` to start
 | `maps/*.txt` | Handmade floors, drawn in tile glyphs with `@` for the start, plus encounter and marker glyphs |
 
 A floor in `game.json` is either `{ "map": "maps/x.txt" }` (handmade) or `{ "gen": { ... } }` (generated). The engine checks every file at startup and lists anything broken.
+
+## Saving
+
+Each game has one save slot, kept in the player's app-data folder under the game's name, so games never share saves. By default the player can save anywhere from the Esc menu. To use save points instead, set `"saveAnywhere": false` in `game.json` and put `@save` in a story scene, for example one played by a marker on the map. A save made before the game's data changed is refused, not half-loaded.
+
+## Exporting a game
+
+```
+dotnet run -- export path/to/game                   # for this computer
+dotnet run -- export path/to/game linux-x64         # or win-x64, osx-x64, osx-arm64, several with commas
+dotnet run -- export path/to/game all               # every platform
+```
+
+The game is checked first, and a game with problems isn't exported. Each export goes in `exports/` as a folder and an archive ready to share: a `.zip` for Windows, and a `.tar.gz` for Linux and macOS so the program stays marked as executable. Inside are the program, named after the game's title, and the game's folder. Players need nothing installed.
+
+Exports are trimmed and compressed: the parts of .NET the engine never uses are removed, which brings the demo to about 12 MB, or 6 MB zipped.
+
+| Option | Effect |
+|---|---|
+| `--single` | Packs the game's data inside the program, so players get one file. They can no longer open or mod the data. |
+| `--needs-dotnet` | A program under 1 MB that only runs on computers with .NET 10 installed |
+
+macOS may block an unsigned program downloaded from the internet. Players can right-click it and choose Open, or run `xattr -d com.apple.quarantine <program>`.

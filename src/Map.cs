@@ -22,7 +22,7 @@ class Map
     // Handmade map: a text file drawn with tile glyphs, '@' for the start, encounter glyphs for foes and marker glyphs for story.
     public static Map Load(string file)
     {
-        var lines = File.ReadAllLines(Path.Combine(Db.Dir, file));
+        var lines = Files.Lines(file);
         int n = lines.Length;
         while (n > 0 && string.IsNullOrWhiteSpace(lines[n - 1])) n--;
         if (n == 0) throw new InvalidDataException($"{file}: map is empty");
@@ -46,6 +46,18 @@ class Map
         if (!hasStart) throw new InvalidDataException($"{file}: no '@' start position");
         return m;
     }
+
+    // A floor as saved: rows of tile glyphs (encounters and markers are kept separately).
+    public static Map FromRows(List<string> rows)
+    {
+        var m = new Map(rows[0].Length, rows.Count, ' ');
+        for (int y = 0; y < m.H; y++)
+            for (int x = 0; x < m.W; x++)
+                m.Cells[x, y] = rows[y][x];
+        return m;
+    }
+
+    public List<string> Rows() => [.. Enumerable.Range(0, H).Select(y => string.Concat(Enumerable.Range(0, W).Select(x => Cells[x, y])))];
 
     // Generated map: rooms joined in order by L-shaped corridors, start in the first room, stairs in the last.
     public static Map Generate(GenDef g, Random rng)

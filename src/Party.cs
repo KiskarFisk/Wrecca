@@ -26,9 +26,9 @@ class Enemy : Fighter
 class Progress
 {
     public int Points;
-    readonly Dictionary<(string Tree, string Node), int> _ranks = [];
+    public readonly Dictionary<(string Tree, string Node), int> Ranks = [];
 
-    public int Rank(string tree, string node) => _ranks.GetValueOrDefault((tree, node));
+    public int Rank(string tree, string node) => Ranks.GetValueOrDefault((tree, node));
 
     // Why a node can't be learned right now, or null if it can.
     public string? WhyNot(string tree, string node)
@@ -44,7 +44,7 @@ class Progress
     {
         if (WhyNot(tree, node) != null) return false;
         Points -= Db.Trees[tree].Nodes[node].Cost;
-        _ranks[(tree, node)] = Rank(tree, node) + 1;
+        Ranks[(tree, node)] = Rank(tree, node) + 1;
         return true;
     }
 
@@ -132,6 +132,15 @@ static class Party
     }
 
     public static void Refresh() => Heroes.ForEach(h => h.Refresh());
+
+    // A fresh party from game.json, with no gold, items or learned nodes.
+    public static void Reset()
+    {
+        (Progress.Points, Gold) = (0, 0);
+        Progress.Ranks.Clear(); // before making heroes, whose stats read the party trees
+        _items.Clear();
+        Heroes = Db.Game.Party.Select(d => new Hero(d)).ToList();
+    }
 
     // Give skill points for one event (a level, a battle, a floor) as the game's point rules say.
     public static void Award(Func<PointRule, int> source, IEnumerable<Hero> who)
