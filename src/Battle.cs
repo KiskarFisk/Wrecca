@@ -105,6 +105,7 @@ static class Battle
     static bool UseItem(Hero user, string id)
     {
         var it = Db.Items[id];
+        if (!Script.Met(it.If)) { Log($"The {it.Name} has lost its power."); return false; }
         var pool = Items.Targets(it, [.. _foes]);
         if (pool.Count == 0) { Log("No one to use that on."); return false; }
         var targets = it.Target is "ally" or "enemy" ? PickOne(pool) : pool;

@@ -6,7 +6,7 @@ static class TreeScreen
     public static void Show()
     {
         var pages = Party.Heroes.Select(h => new Page($"{h.Name} - {h.Class.Name} Lv {h.Level}", h.Progress, h.Trees, h.Refresh)).ToList();
-        if (Db.Game.PartyTrees is { Count: > 0 } shared) pages.Add(new Page("Party (shared)", Party.Progress, shared, Party.Refresh));
+        if (Db.Game.PartyTrees is { Count: > 0 }) pages.Add(new Page("Party (shared)", Party.Progress, Party.Trees, Party.Refresh));
         int page = 0, tree = 0, sel = 0;
         var msg = "";
         while (true)

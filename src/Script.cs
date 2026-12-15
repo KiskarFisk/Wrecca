@@ -87,8 +87,17 @@ static class Script
                 Need(args.Length is 1 or 2 && Db.Items.ContainsKey(args[0]) && (args.Length == 1 || int.TryParse(args[1], out var count) && count > 0),
                     $"@{l.Text} takes an item id and an optional count");
                 break;
-            case "gold" or "xp":
+            case "gold":
+                Need(args.Length == 1 && (int.TryParse(args[0], out _) || args[0].StartsWith('=') && int.TryParse(args[0][1..], out var to) && to >= 0),
+                    "@gold takes a number to add (negative to take), or =N to set");
+                break;
+            case "xp":
                 Need(args.Length == 1 && int.TryParse(args[0], out _), $"@{l.Text} takes a number");
+                break;
+            case "points":
+                var who = l.Arg.Split(' ', 2) is [_, var w] ? w.Trim() : null;
+                Need(args.Length >= 1 && int.TryParse(args[0], out var pts) && pts > 0 && (who is null or "party" || Db.Game.Party.Any(h => h.Name == who)),
+                    "@points takes a positive number, then optionally a hero's name or 'party'");
                 break;
             case "battle":
                 Need(args.Length == 1 && Db.Encounters.ContainsKey(args[0]), "@battle takes an encounter id");
@@ -178,8 +187,11 @@ static class Script
                     var args = l.Arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     switch (l.Text)
                     {
-                        case "set": Flags.Add(l.Arg); break;
-                        case "clear": Flags.Remove(l.Arg); break;
+                        // Flags can switch skills, equipment, trees and heroes on or off, so heroes are recomputed.
+                        // ponytail: only flag changes re-check them; refresh on gold/item changes too if a game gates on item: or gold:
+                        case "set" or "clear":
+                            foreach (var news in Party.SetFlag(l.Arg, l.Text == "set")) Note(news, Rgb.Green);
+                            break;
                         case "goto": Jump(l.Arg); break;
                         case "if":
                             var (cond, target) = Arrow(l.Arg);
@@ -192,6 +204,10 @@ static class Script
                             if (l.Text == "give") { Party.AddItem(args[0], n); Note($"Received {name}.", Rgb.Yellow); }
                             else { Party.AddItem(args[0], -Math.Min(n, Party.Count(args[0]))); Note($"Handed over {name}.", Rgb.Yellow); }
                             break;
+                        case "gold" when l.Arg.StartsWith('='): // "@gold =0": set, not add
+                            Party.Gold = int.Parse(l.Arg[1..]);
+                            Note($"You have {Party.Gold} {Db.Game.Currency}.", Rgb.Yellow);
+                            break;
                         case "gold":
                             int gold = int.Parse(l.Arg);
                             Party.Gold = Math.Max(0, Party.Gold + gold);
@@ -202,6 +218,14 @@ static class Script
                             Note($"The party gains {xp} XP.", Rgb.Yellow);
                             foreach (var h in Party.Heroes.Where(h => h.Alive))
                                 foreach (var news in h.GainXp(xp)) Note(news, Rgb.Green);
+                            break;
+                        case "points":
+                            // "@points 2" for every hero, "@points 2 Mira" for one, "@points 2 party" for the shared trees.
+                            int pts = int.Parse(args[0]);
+                            var to = l.Arg.Split(' ', 2) is [_, var w] ? w.Trim() : null;
+                            if (to == "party") Party.Progress.Points += pts;
+                            else foreach (var h in Party.Heroes.Where(h => to == null || h.Name == to)) h.Progress.Points += pts;
+                            Note($"{to ?? "The party"} gains {pts} skill point{(pts == 1 ? "" : "s")}" + (to == "party" ? " to share." : "."), Rgb.Green);
                             break;
                         case "heal":
                             foreach (var h in Party.Heroes) (h.Hp, h.Mp) = (h.Stat("hp"), h.Stat("mp"));

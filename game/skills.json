@@ -1,5 +1,6 @@
 {
   // power 10 = a plain hit with `stat`. kind: damage | heal. target: enemy | ally | allEnemies | allAllies | self
+  // if: a story condition; while it fails, no one (hero or enemy) can use the skill
   "attack":   { "name": "Attack", "power": 10, "stat": "atk" },
   "bash":     { "name": "Shield Bash", "mp": 3, "power": 15, "stat": "atk" },
   "cleave":   { "name": "Cleave", "mp": 6, "power": 9, "stat": "atk", "target": "allEnemies" },

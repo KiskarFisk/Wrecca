@@ -3,7 +3,7 @@
   "title": "The Sunken Keep",
   "party": [
     { "name": "Aldric", "class": "warrior", "equip": ["rusty_sword", "leather"] },
-    { "name": "Mira", "class": "mage", "trees": ["starborn"], "equip": ["oak_staff"] }   // a tree only Mira has
+    { "name": "Mira", "class": "mage", "trees": ["starborn"], "equip": ["oak_staff"] }   // a tree only Mira has; a hero can also take "if" (in the party only while it holds)
   ],
   "partyTrees": ["fellowship"],          // trees shared by the whole party
   "heroPoints": { "perLevel": 1 },       // skill points each hero earns: perLevel, perBattle, perFloor
@@ -14,6 +14,8 @@
   "gold": 50,                            // starting money
   "items": { "potion": 3 },              // starting items
   "saveAnywhere": true,                  // save from the Esc menu; false = only where a story scene runs @save
+  "floorRest": true,                     // full rest on each new floor; false = rest only where a scene runs @heal
+  // A floor can add "sight": N to be dark: the party sees N rows around them, plus the best "sight" stat in the party.
   "floors": [
     { "map": "maps/gate.txt" },
     { "gen": { "w": 64, "h": 26, "rooms": 9, "encounters": ["slimes", "rats", "goblins"], "encounterCount": 5 } },

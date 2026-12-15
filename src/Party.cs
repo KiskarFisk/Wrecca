@@ -17,7 +17,8 @@ class Enemy : Fighter
 
     public Enemy(EnemyDef d, string name)
     {
-        (Def, Name, Stats, Skills, Color) = (d, name, new(d.Stats), d.Skills ?? [], Rgb.Hex(d.Color));
+        (Def, Name, Stats, Color) = (d, name, new(d.Stats), Rgb.Hex(d.Color));
+        Skills = [.. (d.Skills ?? []).Where(s => Script.Met(Db.Skills[s].If))];
         (Hp, Mp) = (Stat("hp"), Stat("mp"));
     }
 }
@@ -69,17 +70,20 @@ class Hero : Fighter
     public readonly Progress Progress = new();
     public readonly Dictionary<string, string> Equipped = []; // slot -> item id
     public int Level = 1, Xp;
+    public string? GridAt; // the sphere grid node this hero's token stands on
+    public readonly HashSet<string> Lit = []; // sphere grid nodes this hero has activated
 
     public Hero(HeroDef d)
     {
         (Def, Class, Name) = (d, Db.Classes[d.Class], d.Name);
+        GridAt = Db.Grid?.Starts.GetValueOrDefault(d.Name);
         foreach (var id in d.Equip ?? []) Equipped[Db.Items[id].Slot!] = id;
         Refresh();
         (Hp, Mp) = (Stat("hp"), Stat("mp"));
     }
 
-    // A hero's own trees: those of their class, plus any given to them by name.
-    public List<string> Trees => [.. Class.Trees ?? [], .. Def.Trees ?? []];
+    // A hero's own unlocked trees: those of their class, plus any given to them by name.
+    public List<string> Trees => Party.Unlocked([.. Class.Trees ?? [], .. Def.Trees ?? []]);
     public int XpToNext => Db.Game.XpBase * Level;
 
     // Recompute stats and skills from class, level and every learned node; current HP/MP move with their maximums.
@@ -88,11 +92,13 @@ class Hero : Fighter
         int oldHp = Stat("hp"), oldMp = Stat("mp");
         Stats = new(Class.Base);
         foreach (var (s, v) in Class.Growth ?? []) Stats[s] = Stats.GetValueOrDefault(s) + v * (Level - 1);
-        foreach (var id in Equipped.Values)
+        foreach (var id in Equipped.Values.Where(id => Script.Met(Db.Items[id].If)))
             foreach (var (s, v) in Db.Items[id].Stats ?? []) Stats[s] = Stats.GetValueOrDefault(s) + v;
         Skills = [.. Class.Skills ?? []];
         Progress.Apply(Trees, Stats, Skills);
-        Party.Progress.Apply(Db.Game.PartyTrees ?? [], Stats, Skills);
+        Party.Progress.Apply(Party.Trees, Stats, Skills);
+        SphereGrid.Apply(this);
+        Skills.RemoveAll(s => !Script.Met(Db.Skills[s].If));
         if (!Alive) return;
         Hp = Math.Clamp(Hp + Stat("hp") - oldHp, 1, Stat("hp"));
         Mp = Math.Clamp(Mp + Stat("mp") - oldMp, 0, Stat("mp"));
@@ -116,7 +122,8 @@ class Hero : Fighter
 
 static class Party
 {
-    public static List<Hero> Heroes = [];
+    public static List<Hero> All = []; // every hero in game.json, in order, whether in the party or not
+    public static List<Hero> Heroes => [.. All.Where(h => Script.Met(h.Def.If))]; // the party right now
     public static readonly Progress Progress = new();
     public static int Gold;
     static readonly Dictionary<string, int> _items = [];
@@ -131,7 +138,30 @@ static class Party
         if (left > 0) _items[item] = left; else _items.Remove(item);
     }
 
-    public static void Refresh() => Heroes.ForEach(h => h.Refresh());
+    public static void Refresh() => All.ForEach(h => h.Refresh());
+
+    // Change a flag and say who joined or left because of it. A joining hero catches up to the party's highest level,
+    // with the skill points those levels would have given, and arrives rested.
+    public static List<string> SetFlag(string flag, bool on)
+    {
+        var before = Heroes;
+        if (on) Script.Flags.Add(flag); else Script.Flags.Remove(flag);
+        Refresh();
+        var news = before.Except(Heroes).Select(h => $"{h.Name} leaves the party.").ToList();
+        foreach (var h in Heroes.Except(before))
+        {
+            int top = before.Select(o => o.Level).DefaultIfEmpty(1).Max();
+            for (; h.Level < top; h.Level++) h.Progress.Points += (Db.Game.HeroPoints ?? new()).PerLevel;
+            h.Refresh();
+            (h.Hp, h.Mp) = (h.Stat("hp"), h.Stat("mp"));
+            news.Add($"{h.Name} joins the party.");
+        }
+        return news;
+    }
+
+    // Trees whose condition holds; a locked tree keeps its learned ranks but gives nothing until it unlocks again.
+    public static List<string> Unlocked(IEnumerable<string> trees) => [.. trees.Where(t => Script.Met(Db.Trees[t].If))];
+    public static List<string> Trees => Unlocked(Db.Game.PartyTrees ?? []);
 
     // A fresh party from game.json, with no gold, items or learned nodes.
     public static void Reset()
@@ -139,7 +169,7 @@ static class Party
         (Progress.Points, Gold) = (0, 0);
         Progress.Ranks.Clear(); // before making heroes, whose stats read the party trees
         _items.Clear();
-        Heroes = Db.Game.Party.Select(d => new Hero(d)).ToList();
+        All = Db.Game.Party.Select(d => new Hero(d)).ToList();
     }
 
     // Give skill points for one event (a level, a battle, a floor) as the game's point rules say.

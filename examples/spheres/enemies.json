@@ -1,0 +1,10 @@
+{
+  // gold: dropped on defeat. drops: item id -> percent chance. Spheres drop like any item.
+  "slime": { "name": "Slime", "color": "#6ccf5a", "xp": 3, "gold": 4, "drops": { "power_sphere": 40 }, "stats": { "hp": 18, "atk": 7, "def": 2, "spd": 2 } },
+  "rat":   { "name": "Rat", "color": "#a08a70", "xp": 2, "gold": 2, "skills": ["bite"], "drops": { "speed_sphere": 40 }, "stats": { "hp": 12, "atk": 8, "def": 1, "spd": 9 } },
+  "goblin": { "name": "Goblin", "color": "#9ab34a", "xp": 5, "gold": 9, "drops": { "potion": 25, "mana_sphere": 35, "ability_sphere": 15 }, "stats": { "hp": 26, "atk": 10, "def": 4, "spd": 6 } },
+  "wolf":  { "name": "Wolf", "color": "#9aa3b0", "xp": 7, "gold": 6, "skills": ["bite"], "drops": { "speed_sphere": 40, "power_sphere": 30 }, "stats": { "hp": 30, "atk": 12, "def": 4, "spd": 10 } },
+  "bones": { "name": "Bone Knight", "color": "#e0dcc8", "xp": 10, "gold": 20, "drops": { "ether": 30, "ability_sphere": 30, "key_sphere": 20 }, "stats": { "hp": 44, "atk": 14, "def": 9, "spd": 4 } },
+  "king":  { "name": "The Drowned King", "color": "#4fb0c0", "xp": 50, "gold": 200, "skills": ["slam"], "drops": { "key_sphere": 100 },
+             "stats": { "hp": 160, "mp": 20, "atk": 16, "def": 10, "mag": 10, "spd": 6 } }
+}

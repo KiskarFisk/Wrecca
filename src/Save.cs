@@ -2,7 +2,8 @@ using System.Text.Json;
 
 record Spot(int X, int Y, string Id);
 record Ranked(string Tree, string Node, int Rank);
-record HeroSave(int Level, int Xp, int Hp, int Mp, Dictionary<string, string> Equipped, int Points, List<Ranked> Ranks);
+record HeroSave(int Level, int Xp, int Hp, int Mp, Dictionary<string, string> Equipped, int Points, List<Ranked> Ranks,
+    string? GridAt = null, List<string>? Lit = null);
 record SaveData(int Floor, int X, int Y, List<string> Rows, List<Spot> Encounters, List<Spot> Markers, List<HeroSave> Heroes,
     int PartyPoints, List<Ranked> PartyRanks, int Gold, Dictionary<string, int> Items, List<string> Flags, List<int> Fired);
 
@@ -41,7 +42,7 @@ static partial class World
     public static SaveData Snapshot() => new(_floor, _pos.X, _pos.Y, _map.Rows(),
         [.. _map.Encounters.Select(e => new Spot(e.Key.X, e.Key.Y, e.Value))],
         [.. _map.Markers.Select(m => new Spot(m.Key.X, m.Key.Y, m.Value.ToString()))],
-        [.. Party.Heroes.Select(h => new HeroSave(h.Level, h.Xp, h.Hp, h.Mp, new(h.Equipped), h.Progress.Points, Ranks(h.Progress)))],
+        [.. Party.All.Select(h => new HeroSave(h.Level, h.Xp, h.Hp, h.Mp, new(h.Equipped), h.Progress.Points, Ranks(h.Progress), h.GridAt, [.. h.Lit]))],
         Party.Progress.Points, Ranks(Party.Progress), Party.Gold,
         Party.ItemIds.ToDictionary(id => id, Party.Count), [.. Script.Flags], [.. Script.Fired]);
 
@@ -63,24 +64,27 @@ static partial class World
         Need(s.Heroes.SelectMany(h => h.Ranks).Concat(s.PartyRanks).All(r =>
             Db.Trees.TryGetValue(r.Tree, out var t) && t.Nodes.TryGetValue(r.Node, out var n) && r.Rank >= 1 && r.Rank <= n.MaxRank));
         Need(s.Heroes.All(h => h.Level >= 1 && h.Equipped.Values.All(id => Db.Items.TryGetValue(id, out var it) && it.Kind == "equipment")));
+        Need(s.Heroes.All(h => (h.Lit ?? []).Append(h.GridAt).All(id => id == null || Db.Grid?.Nodes.ContainsKey(id) == true)));
 
         NewState();
+        Script.Flags.UnionWith(s.Flags); // before Refresh: conditions switch skills, gear and trees
+        Party.Gold = s.Gold;
+        foreach (var (id, n) in s.Items) Party.AddItem(id, n);
         foreach (var r in s.PartyRanks) Party.Progress.Ranks[(r.Tree, r.Node)] = r.Rank;
         Party.Progress.Points = s.PartyPoints;
         for (int i = 0; i < s.Heroes.Count; i++)
         {
-            var (h, hs) = (Party.Heroes[i], s.Heroes[i]);
+            var (h, hs) = (Party.All[i], s.Heroes[i]);
             (h.Level, h.Xp, h.Progress.Points) = (hs.Level, hs.Xp, hs.Points);
             h.Equipped.Clear();
             foreach (var (slot, id) in hs.Equipped) h.Equipped[slot] = id;
             foreach (var r in hs.Ranks) h.Progress.Ranks[(r.Tree, r.Node)] = r.Rank;
+            h.GridAt = hs.GridAt ?? h.GridAt;
+            h.Lit.UnionWith(hs.Lit ?? []);
         }
         Party.Refresh();
         for (int i = 0; i < s.Heroes.Count; i++) // after Refresh, which moves HP/MP with their maximums
-            (Party.Heroes[i].Hp, Party.Heroes[i].Mp) = (Math.Clamp(s.Heroes[i].Hp, 0, Party.Heroes[i].Stat("hp")), Math.Clamp(s.Heroes[i].Mp, 0, Party.Heroes[i].Stat("mp")));
-        Party.Gold = s.Gold;
-        foreach (var (id, n) in s.Items) Party.AddItem(id, n);
-        Script.Flags.UnionWith(s.Flags);
+            (Party.All[i].Hp, Party.All[i].Mp) = (Math.Clamp(s.Heroes[i].Hp, 0, Party.All[i].Stat("hp")), Math.Clamp(s.Heroes[i].Mp, 0, Party.All[i].Stat("mp")));
         Script.Fired.UnionWith(s.Fired);
 
         (_floor, _map, _pos) = (s.Floor, map, (s.X, s.Y));

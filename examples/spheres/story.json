@@ -1,0 +1,30 @@
+{
+  // Speakers get a color in dialogue; heroes are speakers automatically.
+  "speakers": { "Tollan": "#d0a060", "King": "#4fb0c0" },
+
+  // Scenes that play on events. on: start | floor | battleStart | battleWon | end.
+  // Optional: floor (1-based), encounter, if (a condition), once (default true).
+  "events": [
+    { "on": "start", "scene": "intro" },
+    { "on": "floor", "floor": 2, "scene": "descent" },
+    { "on": "floor", "floor": 4, "scene": "throne_room" },
+    { "on": "battleStart", "encounter": "king", "scene": "king_intro" },
+    { "on": "battleWon", "encounter": "king", "scene": "king_falls" },
+    { "on": "end", "scene": "ending" }
+  ],
+
+  // Glyphs to place in handmade maps. solid markers play their scene when bumped (people, signs, chests);
+  // others when stepped on. show: the glyph drawn instead (use the floor glyph to hide a trigger).
+  // once: remove after playing. if: only there while the condition holds.
+  "markers": {
+    "T": { "scene": "tollan", "color": "#d0a060" },
+    "=": { "scene": "gate_chest", "color": "#c89b3c", "once": true },
+    "!": { "scene": "cold_water", "color": "#4a4a4a", "show": ".", "solid": false, "once": true },
+    "$": { "scene": "throne_chest", "color": "#c89b3c", "once": true }
+  },
+
+  // Shops opened with @shop id.
+  "shops": {
+    "tollan": ["power_sphere", "mana_sphere", "speed_sphere", "ability_sphere", "potion", "ether", "salts", "tonic", "firebomb", "iron_sword", "star_staff", "leather", "chainmail"]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  // The demo game with a sphere grid (grid.json) instead of skill trees.
+  "title": "The Sunken Keep (Sphere Grid)",
+  "party": [
+    { "name": "Aldric", "class": "warrior", "equip": ["rusty_sword", "leather"] },
+    { "name": "Mira", "class": "mage", "equip": ["oak_staff"] }
+  ],
+  "heroPoints": { "perBattle": 1 },      // points move tokens on the grid: one per battle, like FFX's sphere levels
+  "xpBase": 10,
+  "playerColor": "#ffffff",
+  "currency": "gold",
+  "gold": 50,
+  "items": { "potion": 3, "power_sphere": 2, "mana_sphere": 2, "ability_sphere": 1 },
+  "saveAnywhere": true,
+  "floorRest": true,
+  "floors": [
+    { "map": "maps/gate.txt" },
+    { "gen": { "w": 64, "h": 26, "rooms": 9, "encounters": ["slimes", "rats", "goblins"], "encounterCount": 5 } },
+    { "gen": { "w": 72, "h": 28, "rooms": 11, "encounters": ["goblins", "wolves", "bones"], "encounterCount": 7 }, "sight": 4 },
+    { "map": "maps/throne.txt" }
+  ]
+}

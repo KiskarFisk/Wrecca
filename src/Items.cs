@@ -38,6 +38,7 @@ static class Items
             if (it.Classes != null) rows.Add(("Worn by: " + string.Join(", ", it.Classes.Select(c => Db.Classes[c].Name)), Rgb.White));
         }
         else if (it.Kind == "key") rows.Add(("Key item", Rgb.Blue));
+        else if (it.Kind == "sphere") rows.Add(("Sphere: activates nodes on the sphere grid (T)", Rgb.Blue));
         else
         {
             var effects = new List<string>();
@@ -48,6 +49,7 @@ static class Items
             var who = it.Target switch { "ally" => "one ally", "allAllies" => "the party", "enemy" => "one foe", _ => "all foes" };
             rows.Add(($"Use: {string.Join(", ", effects)} ({who})", Rgb.Green));
         }
+        if (!Script.Met(it.If)) rows.Add(("It has lost its power.", Rgb.Red));
         if (it.Price > 0) rows.Add(($"Value: {it.Price} {Currency}", Rgb.White));
         return rows;
     }
@@ -80,6 +82,7 @@ static class Items
     {
         var it = Db.Items[id];
         if (it.Kind == "key") return $"{it.Name} can't be used here.";
+        if (it.Kind == "sphere") return $"{it.Name} is used on the sphere grid (T).";
         if (it.Kind == "equipment")
         {
             var wearers = Party.Heroes.Where(h => it.Classes == null || it.Classes.Contains(h.Def.Class)).ToList();
@@ -92,6 +95,7 @@ static class Items
             hero.Refresh();
             return $"{hero.Name} equips {it.Name}.";
         }
+        if (!Script.Met(it.If)) return $"The {it.Name} has lost its power.";
         if (it.Target is "enemy" or "allEnemies") return $"{it.Name} is for battle.";
         var targets = Targets(it, []);
         if (targets.Count == 0) return "No one needs that.";

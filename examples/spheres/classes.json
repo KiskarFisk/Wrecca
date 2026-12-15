@@ -1,0 +1,14 @@
+{
+  "warrior": {
+    "name": "Warrior",
+    "base":   { "hp": 42, "mp": 8, "atk": 12, "def": 8, "mag": 3, "spd": 5 },
+    "growth": { "hp": 7, "mp": 1, "atk": 2, "def": 2, "spd": 1 },   // added per level
+    "skills": ["attack", "bash"]
+  },
+  "mage": {
+    "name": "Mage",
+    "base":   { "hp": 28, "mp": 20, "atk": 6, "def": 4, "mag": 13, "spd": 7 },
+    "growth": { "hp": 4, "mp": 3, "atk": 1, "def": 1, "mag": 3, "spd": 1 },
+    "skills": ["attack", "spark", "mend"]
+  }
+}

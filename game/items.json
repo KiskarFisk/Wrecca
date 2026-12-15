@@ -1,7 +1,8 @@
 {
-  // kind: consumable | equipment | key. Sell price is half of price.
+  // kind: consumable | equipment | key | sphere (spent on a sphere grid, see examples/spheres). Sell price is half of price.
   // Consumables: hp, mp, damage, revive (with hp as the HP it comes back with). target: ally | allAllies | enemy | allEnemies
   // Equipment: slot (any name; one item per slot), stats, and optionally classes that can wear it.
+  // if: a story condition; while it fails the item has lost its power: consumables refuse to work, equipment gives no stats.
   "potion":     { "name": "Potion", "desc": "Bitter, but it closes wounds.", "price": 20, "hp": 30 },
   "ether":      { "name": "Ether", "desc": "Tastes like a thunderstorm.", "price": 40, "mp": 15 },
   "salts":      { "name": "Smelling Salts", "desc": "Strong enough to wake the fallen.", "price": 80, "revive": true, "hp": 20 },

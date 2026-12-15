@@ -9,7 +9,7 @@ Wrecca is a custom, grid-based dungeon crawler engine. All visuals are ASCII art
 - **Combat:** turn-based, classic JRPG style, told in text.
 - **Story:** scenes written as plain text scripts, with speech, choices, flags and commands, played by events (game start, a floor, a battle, the ending) or by markers on the map (people, signs, chests, hidden triggers).
 - **Items and currency:** consumables, equipment and key items; enemy gold and drops; shops. The currency can be given any name.
-- **Progression:** skill trees, set up per game in data files rather than fixed by the engine. Supported options include: a tree per class or per character, trees shared by the party, several trees per character, nodes that can be ranked up, and a choice of how points are earned.
+- **Progression:** skill trees, set up per game in data files rather than fixed by the engine. Supported options include: a tree per class or per character, trees shared by the party, several trees per character, nodes that can be ranked up, and a choice of how points are earned. Or, per game, a sphere grid in the style of Final Fantasy X, drawn in color pixels.
 - **Saving and exporting:** one save slot per game, saving anywhere or at save points. One command packages a game for Windows, Linux or macOS so players need nothing installed.
 - **Language:** C# on .NET 10. It draws to the terminal with ANSI true color and loads game data with System.Text.Json, so it needs no outside packages.
 
@@ -23,7 +23,11 @@ dotnet run -- path/to/game     # play another game folder
 dotnet run -- --test           # engine self-checks
 ```
 
-Controls: arrows or WASD to move and pick, Enter to confirm, Esc to go back (on the map, Esc opens the menu to save or quit), I for items, T for skill trees.
+Controls: arrows or WASD to move and pick, Enter to confirm, Esc to go back (on the map, Esc opens the menu to save or quit), I for items, T for skill trees or the sphere grid.
+
+```
+dotnet run -- examples/spheres          # the demo again, with a sphere grid instead of skill trees
+```
 
 ## Making a game
 
@@ -35,7 +39,8 @@ A game is a folder of data and the engine reads all of it. Copy `game/` to start
 | `tiles.json` | Map glyphs: color, whether they can be walked on, whether they are stairs |
 | `classes.json` | Base stats, growth per level, starting skills, the class's skill trees |
 | `skills.json` | Damage and heal skills: MP cost, power, stat used, target |
-| `trees.json` | Skill trees: nodes with cost, ranks, requirements, stat bonuses and skills taught |
+| `trees.json` | Skill trees: nodes with cost, ranks, requirements, stat bonuses and skills taught (optional) |
+| `grid.json` | A sphere grid instead of skill trees (optional; see `examples/spheres`) |
 | `enemies.json` | Enemy names, colors, stats, skills, XP, gold and item drops |
 | `items.json` | Consumables, equipment and key items (optional) |
 | `story.json` | Speaker colors, story events, map markers and shops (optional) |
@@ -44,6 +49,35 @@ A game is a folder of data and the engine reads all of it. Copy `game/` to start
 | `maps/*.txt` | Handmade floors, drawn in tile glyphs with `@` for the start, plus encounter and marker glyphs |
 
 A floor in `game.json` is either `{ "map": "maps/x.txt" }` (handmade) or `{ "gen": { ... } }` (generated). The engine checks every file at startup and lists anything broken.
+
+### Changing the world with flags
+
+Skills, items, skill trees and heroes can take an `"if"`, a condition in the same form story scripts use (`flag`, `!flag`, `item:id`, `gold:N`). While the condition fails, that thing is switched off everywhere:
+
+- **Skills** can't be used by anyone, hero or enemy.
+- **Consumables** refuse to work and **equipment** gives no stats. The item's details say it has lost its power.
+- **Trees** stay hidden. To unlock one from a story scene, give it `"if": "some_flag"` and run `@set some_flag`. Clearing the flag locks it again, and ranks already learned stop counting until it unlocks.
+- **Heroes** are only in the party while it holds, so `"if": "!corran_left"` lets a scene send someone away with `@set corran_left`, and `"if": "met_mira"` has someone join later. Scenes announce who joins and leaves. A hero who joins catches up to the party's highest level, with the skill points those levels give, and one who leaves keeps their level and gear for when they come back. At least one hero has no `if`.
+
+Shops and `@heal` rests are already gated by the scenes that run them (`@if flag -> other_scene`). The party fully rests on each new floor unless `game.json` sets `"floorRest": false`. A game can then rest on its own terms with a floor event (no `floor` number, `"once": false`, and an `if`) that plays a scene running `@heal`.
+
+Scenes can hand out skill points with `@points n`: to every hero, to one (`@points 2 Mira`), or to the shared party trees (`@points 2 party`). Money can be set outright with `@gold =0`.
+
+### Sphere grid
+
+A game with a `grid.json` uses a sphere grid instead of skill trees; a game uses one or the other.
+
+- **The board:** one board for the whole party. Each node holds a stat bonus, a skill, a lock, or nothing, and paths link the nodes.
+- **Tokens:** every hero has a token on the board. It moves along paths, and each step onto a node that hero hasn't activated costs one skill point.
+- **Activating:** a hero activates the node under their token, or a node linked to it, by spending a sphere.
+- **Spheres:** these are items of kind `sphere`, so they drop from enemies and sell in shops like anything else. Each stat (and `skill`) has a default sphere.
+- **Locks:** a lock blocks the path until someone opens it with its sphere, and then it is open for everyone.
+
+The screen draws the board in pixels: lit spheres glow, paths brighten between activated nodes, and each hero's initial marks their token. Arrows pick a node, Enter activates it, M moves the token there, C finds the hero, and Tab switches hero. The comments in `examples/spheres/grid.json` explain each field.
+
+### Dark floors
+
+Add `"sight": N` to a floor to make it dark. The party sees N rows around them (twice as far sideways), plus the best `sight` stat in the party, so a lantern or a tree node with `"stats": { "sight": 2 }` lights the way. Light passes through walls, and nothing outside it is remembered.
 
 ## Saving
 

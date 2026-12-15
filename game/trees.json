@@ -1,5 +1,6 @@
 {
   // Nodes: cost (points per rank), maxRank, requires (node ids), stats (added per rank), skills (taught at rank 1).
+  // if on a tree: a story condition that hides it until it holds, e.g. unlocked by a scene running @set flag.
   "blade": { "name": "Blade", "nodes": {
     "might":   { "name": "Might", "desc": "Raw strength behind every swing.", "maxRank": 3, "stats": { "atk": 2 } },
     "cleave":  { "name": "Cleave", "desc": "Strike every foe at once.", "cost": 2, "requires": ["might"], "skills": ["cleave"] },

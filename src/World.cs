@@ -35,8 +35,8 @@ static partial class World
 
     static void NewState()
     {
+        Script.Flags.Clear(); // before making heroes, whose skills and trees read flags
         Party.Reset();
-        Script.Flags.Clear();
         Script.Fired.Clear();
         _log.Clear();
     }
@@ -80,7 +80,7 @@ static partial class World
                 ConsoleKey.RightArrow or ConsoleKey.D or ConsoleKey.NumPad6 => (1, 0),
                 _ => (0, 0),
             };
-            if (key == ConsoleKey.T) TreeScreen.Show();
+            if (key == ConsoleKey.T) { if (Db.Grid != null) GridScreen.Show(); else TreeScreen.Show(); }
             if (key == ConsoleKey.I) Items.Inventory();
             if (key == ConsoleKey.Escape)
             {
@@ -142,9 +142,9 @@ static partial class World
         _map = f.Map != null ? Map.Load(f.Map) : Map.Generate(f.Gen!, f.Gen!.Seed is int seed ? new Random(seed) : _rng);
         _pos = _map.Start;
         if (i > 0) Party.Award(r => r.PerFloor, Party.Heroes);
-        // ponytail: full rest on every new floor; make it a game.json option if a game wants attrition between floors
-        foreach (var h in Party.Heroes) (h.Hp, h.Mp) = (h.Stat("hp"), h.Stat("mp"));
-        Log(i == 0 ? $"Welcome to {Db.Game.Title}." : $"You descend to floor {i + 1}. The party rests.");
+        // floorRest off: no free rest; a game can still rest on its own terms with a floor event that runs @heal.
+        if (Db.Game.FloorRest) foreach (var h in Party.Heroes) (h.Hp, h.Mp) = (h.Stat("hp"), h.Stat("mp"));
+        Log(i == 0 ? $"Welcome to {Db.Game.Title}." : $"You descend to floor {i + 1}." + (Db.Game.FloorRest ? " The party rests." : ""));
         if (i == 0) Script.Fire("start");
         Script.Fire("floor", floor: i + 1);
     }
@@ -166,8 +166,11 @@ static partial class World
         int cx = Math.Clamp(_pos.X - viewW / 2, 0, Math.Max(0, _map.W - viewW));
         int cy = Math.Clamp(_pos.Y - viewH / 2, 0, Math.Max(0, _map.H - viewH));
         int ox = Math.Max(0, (viewW - _map.W) / 2), oy = Math.Max(0, (viewH - _map.H) / 2);
+        int? sight = Db.Game.Floors[_floor].Sight + Party.Heroes.Max(h => h.Stat("sight"));
         void At(int x, int y, char c, Rgb color)
         {
+            // ponytail: light ignores walls and nothing is remembered; add line of sight and a seen-map if dark floors need them
+            if (sight is int r && !InSight(x - _pos.X, y - _pos.Y, r)) return;
             if (x >= cx && y >= cy && x - cx < viewW && y - cy < viewH) Screen.Put(ox + x - cx, oy + y - cy, c, color);
         }
 
@@ -182,7 +185,7 @@ static partial class World
 
         int hud = Screen.H - 4;
         Screen.Text(0, hud, new string('-', Screen.W), Rgb.Gray);
-        Screen.Text(2, hud, " arrows/WASD move   I items   T skill trees   Esc menu", Rgb.Gray);
+        Screen.Text(2, hud, $" arrows/WASD move   I items   T {(Db.Grid != null ? "sphere grid" : "skill trees")}   Esc menu", Rgb.Gray);
         var status = $"{Db.Game.Title}  floor {_floor + 1}/{Db.Game.Floors.Count}   {Party.Gold} {Db.Game.Currency}   " +
             string.Join("   ", Party.Heroes.Select(h => $"{h.Name} Lv{h.Level} {h.Hp}/{h.Stat("hp")}"));
         Screen.Text(1, hud + 1, status, Rgb.Yellow);
@@ -191,6 +194,9 @@ static partial class World
         var shown = _log.TakeLast(2).ToList();
         for (int i = 0; i < shown.Count; i++) Screen.Text(1, hud + 2 + i, shown[i], Rgb.White);
     }
+
+    // A circle of r rows; terminal cells are about twice as tall as wide, so it reaches 2r columns sideways.
+    public static bool InSight(int dx, int dy, int r) => dx * dx + 4 * dy * dy <= 4 * r * r;
 
     static void End(string text, Rgb color)
     {

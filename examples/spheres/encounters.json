@@ -1,0 +1,9 @@
+{
+  // glyph: how the encounter shows on the map, and how to place it in a handmade map file.
+  "slimes":  { "glyph": "s", "color": "#6ccf5a", "enemies": ["slime", "slime"] },
+  "rats":    { "glyph": "r", "color": "#a08a70", "enemies": ["rat", "rat", "rat"] },
+  "goblins": { "glyph": "g", "color": "#9ab34a", "enemies": ["goblin", "goblin"] },
+  "wolves":  { "glyph": "w", "color": "#9aa3b0", "enemies": ["wolf"] },
+  "bones":   { "glyph": "b", "color": "#e0dcc8", "enemies": ["goblin", "bones", "goblin"] },
+  "king":    { "glyph": "K", "color": "#4fb0c0", "enemies": ["king"], "canRun": false }
+}
